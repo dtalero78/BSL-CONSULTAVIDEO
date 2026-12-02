@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import apiService, { ResumenPostincapacidadData } from '../services/api.service';
 
 /**
- * Resumen de la historia post-incapacidad que el paciente subió desde el link de WhatsApp
- * (Daniel, 27-nov-2026). Lo arma BSL-PLATAFORMA2 al terminar el Análisis Postincapacidad; el
+ * Resumen de la historia que el paciente subió desde el link de WhatsApp (post-incapacidad,
+ * recomendaciones, seguimiento y valoración ocupacional; Daniel, 27-nov y 2-dic-2026). Lo arma BSL-PLATAFORMA2 al terminar el Análisis Postincapacidad; el
  * médico presencial ve lo mismo en Órdenes. Las cifras las calcula código, no la IA.
  */
 interface Props {
@@ -12,14 +12,20 @@ interface Props {
   historiaId: string;
 }
 
-/** Igual que BSL-PLATAFORMA2: solo letras, sin tildes ni espacios, empieza por POSTINCAPACIDAD. */
-export const esPostIncapacidad = (tipoExamen?: string | null): boolean =>
-  String(tipoExamen || '')
+/**
+ * Exámenes en los que el paciente sube su historia: post-incapacidad (Daniel, 27-nov-2026),
+ * recomendaciones, seguimiento ocupacional y valoración ocupacional (2-dic-2026). Copia de
+ * BSL-PLATAFORMA2 src/capas/reglas/historia-previa.js: solo letras, sin tildes ni espacios.
+ */
+const PREFIJOS_CON_HISTORIA = ['POSTINCAPACIDAD', 'RECOMENDACIONES', 'SEGUIMIENTO', 'VALORACIONOCUPACIONAL'];
+export const pideHistoriaClinica = (tipoExamen?: string | null): boolean => {
+  const t = String(tipoExamen || '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
-    .replace(/[^A-Z]/g, '')
-    .startsWith('POSTINCAPACIDAD');
+    .replace(/[^A-Z]/g, '');
+  return !!t && PREFIJOS_CON_HISTORIA.some((p) => t.startsWith(p));
+};
 
 const tramo = (t: { desde: string; hasta: string; dias: number }) =>
   `${t.desde} a ${t.hasta} (${t.dias} día${t.dias === 1 ? '' : 's'})`;
@@ -82,7 +88,7 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId }: Pro
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-4 border-b border-gray-700">
-          <h2 className="text-lg font-bold text-[#00a884]">Historia post-incapacidad</h2>
+          <h2 className="text-lg font-bold text-[#00a884]">Historia que subió el paciente</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-white transition" aria-label="Cerrar">
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
