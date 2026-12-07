@@ -1241,6 +1241,7 @@ const MedicalHistoryPanelInner = ({ historiaId, sueltaBase, onAppendToObservacio
             <option value="PRESENTA RESTRICCIONES MÉDICO-LABORALES ACTUALMENTE INCOMPATIBLES CON LAS EXIGENCIAS DEL CARGO EVALUADO.">PRESENTA RESTRICCIONES MÉDICO-LABORALES ACTUALMENTE INCOMPATIBLES CON LAS EXIGENCIAS DEL CARGO EVALUADO.</option>
             <option value="APTO CON RECOMENDACIONES Y AJUSTES RAZONABLES PARA LA DISCAPACIDAD QUE PRESENTA">APTO CON RECOMENDACIONES Y AJUSTES RAZONABLES PARA LA DISCAPACIDAD QUE PRESENTA</option>
             <option value="NO PRESENTA DETERIORO FÍSICO POR ACTIVIDAD LABORAL">NO PRESENTA DETERIORO FÍSICO POR ACTIVIDAD LABORAL</option>
+            <option value="Puede realizar actividades escolares y grupales">Puede realizar actividades escolares y grupales</option>
           </select>
         </div>
 
