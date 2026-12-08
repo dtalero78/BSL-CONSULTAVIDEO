@@ -8,18 +8,9 @@ import { buildCertificadoUrl } from '../helpers/certificado.helper';
 import { MALUWA360_SOURCE } from '../helpers/integracion-maluwa.helper';
 import integrationWebhookService from './integration-webhook.service';
 
-// Destinatarios de la alerta SST de OMEGA (WHAPI).
-const NOTIF_OMEGA_SIEMPRE = '573016862888';       // todos los tipos de examen
-const NOTIF_OMEGA_SOLO_INGRESO = '573202543077';  // SOLO Ingreso / Pre-ingreso
-
-/** ¿El tipo de examen es Ingreso o Pre-ingreso? (tolerante a mayúsculas/tildes/guiones). */
-function esExamenIngreso(tipoExamen?: string | null): boolean {
-  if (!tipoExamen) return false;
-  const t = tipoExamen
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toUpperCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim();
-  return t === 'INGRESO' || t === 'PRE INGRESO' || t === 'PREINGRESO';
-}
+// Destinatarios de la alerta SST de OMEGA (WHAPI): Laura (573016862888) y 573202543077,
+// los dos en todos los tipos de examen.
+const NOTIF_OMEGA = ['573016862888', '573202543077'];
 
 // Guard en memoria: crear la tabla de trazabilidad de alertas OMEGA una sola vez por proceso.
 let tablaAlertasOmegaLista = false;
@@ -725,9 +716,8 @@ class MedicalHistoryService {
       mensaje += `✅ *Aprobar:* ${approveUrl}\n`;
       mensaje += `❌ *No Aprobar:* ${rejectUrl}\n`;
 
-      // Destinatarios OMEGA: NOTIF_OMEGA_SIEMPRE siempre; NOTIF_OMEGA_SOLO_INGRESO solo si es Ingreso/Pre-ingreso.
-      const telefonos = [NOTIF_OMEGA_SIEMPRE];
-      if (esExamenIngreso(historiaBase.tipoExamen)) telefonos.push(NOTIF_OMEGA_SOLO_INGRESO);
+      // Destinatarios OMEGA: los dos números, en todos los tipos de examen.
+      const telefonos = NOTIF_OMEGA;
 
       console.log(`🚨 Enviando alerta OMEGA para ${nombrePaciente} - Concepto: ${payload.mdConceptoFinal} - tipo: ${historiaBase.tipoExamen || 'N/A'} → ${telefonos.join(', ')}`);
 
