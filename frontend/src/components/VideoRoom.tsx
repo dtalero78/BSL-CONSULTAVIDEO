@@ -96,6 +96,13 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
     }
   }, [localVideoTrack]);
 
+  // Para la vista del aliado: si ya estuvo conectado y la llamada se cortó (el médico la cerró o
+  // se cayó la red), se le dice que la consulta terminó en vez de mostrarle otra vez "Entrar".
+  const [yaConecto, setYaConecto] = useState(false);
+  useEffect(() => {
+    if (isConnected) setYaConecto(true);
+  }, [isConnected]);
+
   const handleLeave = () => {
     disconnectFromRoom();
     if (role === 'doctor') {
@@ -179,7 +186,9 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
             </svg>
           </div>
           {medicoCode && <p className="text-white font-medium mb-1">{medicoCode}</p>}
-          <p className="text-gray-400 text-sm mb-8">Tu médico</p>
+          <p className="text-gray-400 text-sm mb-8">
+            {yaConecto ? 'La llamada terminó. Si fue un corte, puedes volver a entrar.' : 'Tu médico'}
+          </p>
           <button
             onClick={() => {
               primeRemoteAudio();
@@ -188,7 +197,7 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
             disabled={isConnecting}
             className="w-full bg-[#00a884] text-white px-6 py-3.5 rounded-xl hover:bg-[#008f6f] transition disabled:bg-gray-600 disabled:cursor-not-allowed font-semibold shadow-lg"
           >
-            {isConnecting ? 'Conectando...' : 'Entrar a la consulta'}
+            {isConnecting ? 'Conectando...' : yaConecto ? 'Volver a entrar' : 'Entrar a la consulta'}
           </button>
         </div>
       </div>

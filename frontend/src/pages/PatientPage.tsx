@@ -17,10 +17,10 @@ export const PatientPage = () => {
   // Paciente de un aliado (MOK/Cardif): ya aceptó y tocó "Entrar" en la página de la plataforma,
   // así que no se le vuelve a pedir el nombre: pasa directo a la pantalla del médico.
   const aliado = esVistaAliado();
-  const [patientName, setPatientName] = useState(
-    nombreParam ? (apellidoParam ? `${nombreParam} ${apellidoParam}` : nombreParam) : ''
-  );
-  const [isInCall, setIsInCall] = useState(aliado && !!nombreParam);
+  // Si la orden no trae nombre, el del aliado entra igual como "Paciente" (no se le muestra el formulario).
+  const nombreInicial = nombreParam ? (apellidoParam ? `${nombreParam} ${apellidoParam}` : nombreParam) : '';
+  const [patientName, setPatientName] = useState(nombreInicial || (aliado ? 'Paciente' : ''));
+  const [isInCall, setIsInCall] = useState(aliado);
   const [terminada, setTerminada] = useState(false);
 
   // Auto-llenar nombre del paciente si viene en la URL.
@@ -53,7 +53,15 @@ export const PatientPage = () => {
   if (aliado && terminada) {
     return (
       <div className="min-h-screen bg-[#0b141a] flex items-center justify-center p-4">
-        <p className="text-white text-lg text-center">Saliste de la consulta. Ya puedes cerrar esta ventana.</p>
+        <div className="text-center max-w-sm w-full">
+          <p className="text-white text-lg mb-6">Saliste de la consulta.</p>
+          <button
+            onClick={() => { setTerminada(false); setIsInCall(true); }}
+            className="w-full bg-[#00a884] text-white px-6 py-3.5 rounded-xl hover:bg-[#008f6f] transition font-semibold shadow-lg"
+          >
+            Volver a entrar
+          </button>
+        </div>
       </div>
     );
   }
