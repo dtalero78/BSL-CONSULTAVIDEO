@@ -3,18 +3,25 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { VideoRoom } from '../components/VideoRoom';
 import { TenantLogo } from '../components/TenantLogo';
 import { primeRemoteAudio } from '../video/remote-audio';
+import { esVistaAliado } from '../vista-aliado';
 
 export const PatientPage = () => {
   const { roomName } = useParams<{ roomName: string }>();
   const [searchParams] = useSearchParams();
-  const [patientName, setPatientName] = useState('');
-  const [isInCall, setIsInCall] = useState(false);
-
   // Extraer parámetros de la URL
   const nombreParam = searchParams.get('nombre');
   const apellidoParam = searchParams.get('apellido');
   const doctorParam = searchParams.get('doctor');
   const documentoParam = searchParams.get('documento');
+
+  // Paciente de un aliado (MOK/Cardif): ya aceptó y tocó "Entrar" en la página de la plataforma,
+  // así que no se le vuelve a pedir el nombre: pasa directo a la pantalla del médico.
+  const aliado = esVistaAliado();
+  const [patientName, setPatientName] = useState(
+    nombreParam ? (apellidoParam ? `${nombreParam} ${apellidoParam}` : nombreParam) : ''
+  );
+  const [isInCall, setIsInCall] = useState(aliado && !!nombreParam);
+  const [terminada, setTerminada] = useState(false);
 
   // Auto-llenar nombre del paciente si viene en la URL.
   // En consultas "sueltas" solo llega `nombre` (nombre completo, sin `apellido`).
@@ -36,8 +43,20 @@ export const PatientPage = () => {
 
   const handleLeaveCall = () => {
     setIsInCall(false);
+    if (aliado) {
+      setTerminada(true);
+      return;
+    }
     setPatientName('');
   };
+
+  if (aliado && terminada) {
+    return (
+      <div className="min-h-screen bg-[#0b141a] flex items-center justify-center p-4">
+        <p className="text-white text-lg text-center">Saliste de la consulta. Ya puedes cerrar esta ventana.</p>
+      </div>
+    );
+  }
 
   if (isInCall && roomName) {
     return (

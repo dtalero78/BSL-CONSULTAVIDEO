@@ -14,6 +14,7 @@ import tenantRoutes from './routes/tenant.routes';
 import webhookRoutes from './routes/webhook.routes';
 import whatsappChatRoutes from './routes/whatsapp-chat.routes';
 import medicinaGeneralRoutes from './routes/medicina-general.routes';
+import { permitirMarcoDeAliados } from './middleware/marco-aliados.middleware';
 import { redirigirASalaDeIntegracion } from './middleware/sala-integracion.middleware';
 import { telemedicineSocketService } from './services/telemedicine-socket.service';
 import { sessionTracker } from './services/session-tracker.service';
@@ -59,6 +60,8 @@ app.use(
     crossOriginEmbedderPolicy: false, // Necesario para Twilio Video
   })
 );
+// La sala del paciente se puede mostrar dentro de las páginas de Cardif (MOK/ORIONT); el resto no.
+app.use(permitirMarcoDeAliados);
 
 // CORS - Solo necesario si se accede desde otro dominio
 app.use(
