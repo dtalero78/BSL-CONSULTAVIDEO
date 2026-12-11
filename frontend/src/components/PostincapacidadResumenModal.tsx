@@ -99,6 +99,14 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId }: Pro
         <div className="p-4 overflow-y-auto text-sm text-gray-200">
           {isLoading && <p className="text-center text-gray-400 py-8">Cargando…</p>}
           {error && <p className="text-center text-red-400 py-8">No se pudo cargar el resumen: {error}</p>}
+          {datos?.contextoCaso && !isLoading && (
+            <div className="mb-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+                Contexto del caso (lo escribió la empresa)
+              </h3>
+              <p className="whitespace-pre-wrap bg-[#111b21] border border-gray-700 rounded-lg p-3">{datos.contextoCaso}</p>
+            </div>
+          )}
           {vacio && <p className="text-center text-gray-300 py-8">{vacio}</p>}
 
           {r && !isLoading && (
