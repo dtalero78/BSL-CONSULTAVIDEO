@@ -34,6 +34,7 @@ export interface ResumenPostincapacidadData {
   documentosSinEnviar: number;
   hayDocumentos: boolean;
   analisisSinResumen: boolean;
+  contextoCaso?: string | null;   // lo que escribió la empresa al agendar
 }
 
 export interface PatientHistoryRecord {
