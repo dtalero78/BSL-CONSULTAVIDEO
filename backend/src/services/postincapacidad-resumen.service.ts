@@ -21,6 +21,9 @@ export interface ResumenPostincapacidadRespuesta {
   // Hay un análisis terminado de antes de que existiera el resumen: abrirlo una vez en
   // Órdenes de PLATAFORMA2 lo arma y lo guarda.
   analisisSinResumen: boolean;
+  // Contexto del caso que escribió la empresa al agendar desde su panel (BSL-PLATAFORMA2,
+  // 11-dic-2026; columna "HistoriaClinica".observaciones_siigo). Sale aunque no haya historia subida.
+  contextoCaso: string | null;
 }
 
 const MINUTOS_PROCESANDO = 8;
@@ -37,10 +40,17 @@ const corriendo = (r: any): boolean => {
 const VACIO: ResumenPostincapacidadRespuesta = {
   disponible: false, resumen: null, origen: null, completadoAt: null, enCurso: false,
   fallo: false, documentosSinEnviar: 0, hayDocumentos: false, analisisSinResumen: false,
+  contextoCaso: null,
 };
 
 class PostincapacidadResumenService {
   async getResumen(historiaId: string, tenantId: string): Promise<ResumenPostincapacidadRespuesta> {
+    const orden = await postgresService.query(
+      `SELECT observaciones_siigo FROM "HistoriaClinica" WHERE "_id" = $1 AND tenant_id = $2 LIMIT 1`,
+      [historiaId, tenantId]
+    );
+    const contextoCaso = (orden && orden[0] && String(orden[0].observaciones_siigo || '').trim()) || null;
+
     const rows = await postgresService.query(
       `SELECT a.id, a.estado, a.origen, a.completado_at, a.resumen_medico,
               EXTRACT(EPOCH FROM (NOW() - a.updated_at)) / 60 AS minutos,
@@ -54,7 +64,7 @@ class PostincapacidadResumenService {
        ORDER BY a.id DESC LIMIT 5`,
       [tenantId, historiaId]
     );
-    if (rows === null) return VACIO;
+    if (rows === null) return { ...VACIO, contextoCaso };
 
     const listo = rows.find((r: any) => r.estado === 'completado' || r.resumen_medico) || null;
     const ultimo = rows[0] || null;
@@ -71,6 +81,7 @@ class PostincapacidadResumenService {
       documentosSinEnviar: ultimo && !corriendo(ultimo) ? Number(ultimo.sin_leer) || 0 : 0,
       hayDocumentos: rows.some((r: any) => Number(r.documentos) > 0),
       analisisSinResumen: !!listo && !listo.resumen_medico,
+      contextoCaso,
     };
   }
 }
