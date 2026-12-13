@@ -1,6 +1,7 @@
 import { Server as SocketIOServer } from 'socket.io';
 import { videoProvider } from './video';
 import postgresService from './postgres.service';
+import { debeGrabarConsulta } from './video/regla-grabacion';
 
 interface SessionParticipant {
   identity: string;
@@ -79,7 +80,7 @@ class SessionTrackerService {
     console.log(`[SessionTracker] Current participants in ${roomName}: ${session.participants.size}`);
 
     // Grabación (Chime): arranca SÓLO si la sala es grabable (ver
-    // setupRecordingIfNeeded: SIIGO + valoración ocupacional/incapacidad) y ambos
+    // setupRecordingIfNeeded y video/regla-grabacion.ts) y ambos
     // ya están conectados. Se llama también desde setupRecordingIfNeeded para
     // cubrir el orden en que el paciente entra antes que el médico.
     this.maybeStartRecording(session);
@@ -120,32 +121,16 @@ class SessionTrackerService {
       session.codEmpresa = patient.codEmpresa;
       session.patientDocumento = patient.numeroId;
 
-      // GRABAR (y por lo tanto TRANSCRIBIR) sólo si: la empresa es SIIGO
-      // (codEmpresa === 'SIIGO') Y el tipo de examen es una VALORACIÓN
-      // OCUPACIONAL o POR INCAPACIDAD. El resto NO se graba. La transcripción no
-      // necesita filtro propio: sólo arranca si hay grabación en S3 (ver
-      // transcribe.service.getOrStartTranscription), así que al no grabar, no se
-      // transcribe. Decisión de negocio: sólo esas consultas de SIIGO deben
-      // quedar grabadas.
+      // GRABAR (y por lo tanto TRANSCRIBIR) sólo las consultas de SIIGO de
+      // post-incapacidad, recomendaciones o valoración ocupacional: la regla vive
+      // en video/regla-grabacion.ts.
       //
       // Ojo: antes esta decisión llamaba a videoProvider.enableRecording(), que
       // en Chime es un no-op (devuelve false), y la grabación REAL la disparaba
       // startRecording() al haber 2 participantes SIN mirar este filtro → se
       // grababa TODO. Ahora la decisión se guarda en session.recordingEnabled y
       // maybeStartRecording() la respeta (ver trackParticipantConnected).
-      //
-      // Match normalizado (minúsculas, sin acentos, sin espacios/guiones) y por
-      // SUBCADENA, para tolerar las variantes reales de la base: "Valoración
-      // Ocupacional", "POST-INCAPACIDAD", "Post Incapacidad", "PostIncapacidad",
-      // "Administrativos/Ocupacionales", etc.
-      const tipoNorm = String(patient.tipoExamen || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/[\s\-_/]/g, '');
-      const esTipoGrabable = tipoNorm.includes('ocupacional') || tipoNorm.includes('incapac');
-      const esSiigo = String(patient.codEmpresa || '').trim().toUpperCase() === 'SIIGO';
-      session.recordingEnabled = esTipoGrabable && esSiigo;
+      session.recordingEnabled = debeGrabarConsulta(patient.codEmpresa, patient.tipoExamen);
       console.log(
         `[SessionTracker] Grabación ${session.recordingEnabled ? 'ON' : 'OFF'} en ${session.roomName} — ` +
           `tipo="${patient.tipoExamen}" empresa="${patient.codEmpresa}"`
