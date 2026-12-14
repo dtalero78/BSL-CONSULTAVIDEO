@@ -1293,6 +1293,8 @@ const MedicalHistoryPanelInner = ({ historiaId, sueltaBase, onAppendToObservacio
           isOpen={isPostincModalOpen}
           onClose={() => setIsPostincModalOpen(false)}
           historiaId={data.historiaId || historiaId}
+          paciente={[data.primerNombre, data.primerApellido].filter(Boolean).join(' ')}
+          tipoExamen={data.tipoExamen}
         />
       )}
 
