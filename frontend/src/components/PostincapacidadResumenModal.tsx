@@ -106,8 +106,8 @@ const Titulo = ({ children, extra }: { children: React.ReactNode; extra?: React.
   </div>
 );
 
-const Chip = ({ children, verde }: { children: React.ReactNode; verde?: boolean }) => (
-  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold max-w-full break-words ${verde ? 'bg-[#00a884]/20 text-[#5fe0c0]' : 'bg-white/10 text-gray-200'}`}>
+const Chip = ({ children, verde, largo }: { children: React.ReactNode; verde?: boolean; largo?: boolean }) => (
+  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${largo ? 'max-w-full break-words' : 'whitespace-nowrap'} ${verde ? 'bg-[#00a884]/20 text-[#5fe0c0]' : 'bg-white/10 text-gray-200'}`}>
     {children}
   </span>
 );
@@ -250,7 +250,7 @@ const ContextoAtencion = ({ r }: { r: ResumenPostincapacidad }) => {
       {prestadores.length > 0 && (
         <div>
           <div className="text-xs text-gray-400 mb-1.5">Quién los emitió</div>
-          <div className="flex flex-wrap gap-1.5">{prestadores.map((p, i) => <Chip key={p + i}>{p}</Chip>)}</div>
+          <div className="flex flex-wrap gap-1.5">{prestadores.map((p, i) => <Chip key={p + i} largo>{p}</Chip>)}</div>
         </div>
       )}
     </Card>
@@ -429,7 +429,7 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
             <h2 className="text-lg font-bold text-[#00a884] leading-tight">Historia que subió el paciente</h2>
             <div className="flex flex-wrap gap-1.5 items-center mt-1.5 text-[13px] text-gray-400">
               {paciente && <span>{paciente}</span>}
-              {tipoExamen && <Chip verde>{String(tipoExamen).trim()}</Chip>}
+              {tipoExamen && <Chip verde largo>{String(tipoExamen).trim()}</Chip>}
               {datos?.origen === 'paciente' && <Chip>Subido por el paciente</Chip>}
               {datos?.completadoAt && <span>Analizado {fechaHora(datos.completadoAt)}</span>}
             </div>
