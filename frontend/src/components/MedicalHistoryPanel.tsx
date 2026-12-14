@@ -159,6 +159,19 @@ const MedicalHistoryPanelInner = ({ historiaId, sueltaBase, onAppendToObservacio
   // Grabación de la consulta → transcripción + auto-llenado de campos con IA.
   // Usa el _id vigente (data.historiaId) si ya cargó, para persistir bien el transcript.
   const recorder = useConsultationRecorder(room ?? null, data?.historiaId || historiaId);
+
+  // Si el paciente subió su historia clínica, el resumen se abre solo apenas carga el panel
+  // (Daniel, 14-dic-2026). Una vez por orden: si el médico lo cierra, no vuelve a saltar.
+  const resumenAutoAbierto = useRef<string | null>(null);
+  useEffect(() => {
+    const id = data?.historiaId || historiaId;
+    if (!data || !id || !pideHistoriaClinica(data.tipoExamen) || resumenAutoAbierto.current === id) return;
+    resumenAutoAbierto.current = id;
+    // Sin cancelar al re-renderizar: `data` cambia con cada guardado y cortaría la respuesta.
+    apiService.getResumenPostincapacidad(id)
+      .then((r) => { if (resumenAutoAbierto.current === id && r && (r.hayDocumentos || r.resumen)) setIsPostincModalOpen(true); })
+      .catch(() => { /* sin resumen: el botón sigue ahí */ });
+  }, [data, historiaId]);
   // Evita que el auto-inicio se dispare más de una vez por sesión.
   const autoStartedRef = useRef(false);
 
