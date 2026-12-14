@@ -29,7 +29,7 @@ const PREFIJOS_CON_HISTORIA = ['POSTINCAPACIDAD', 'RECOMENDACIONES', 'SEGUIMIENT
 export const pideHistoriaClinica = (tipoExamen?: string | null): boolean => {
   const t = String(tipoExamen || '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[^A-Z]/g, '');
   return !!t && PREFIJOS_CON_HISTORIA.some((p) => t.startsWith(p));
@@ -47,17 +47,29 @@ const diaNumero = (dmy: string): number | null => {
   return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 864e5 : null;
 };
 
-/** Agrupa los puntos a verificar con el mismo título (el análisis repite uno por soporte). */
-const agruparAlertas = (alertas: Alerta[] = []) => {
-  const grupos: (Alerta & { veces: number })[] = [];
-  const porTitulo = new Map<string, Alerta & { veces: number }>();
+/**
+ * Agrupa los puntos a verificar con el mismo título y origen (el análisis repite uno por soporte
+ * o por día). No se pierde nada: cada detalle y cada "qué hacer" distinto queda en el grupo.
+ */
+type Grupo = { titulo: string; origen: string; veces: number; detalles: string[]; queHacer: string[] };
+const agruparAlertas = (alertas: Alerta[] = []): Grupo[] => {
+  const grupos: Grupo[] = [];
+  const porClave = new Map<string, Grupo>();
+  const sumar = (lista: string[], texto?: string) => {
+    const t = String(texto || '').trim();
+    if (t && !lista.includes(t)) lista.push(t);
+  };
   for (const a of alertas) {
-    const clave = String(a.titulo || '').trim().toLowerCase();
-    const ya = porTitulo.get(clave);
-    if (ya) { ya.veces += 1; continue; }
-    const g = { ...a, veces: 1 };
-    porTitulo.set(clave, g);
-    grupos.push(g);
+    const clave = `${String(a.titulo || '').trim().toLowerCase()}|${a.origen || ''}`;
+    let g = porClave.get(clave);
+    if (!g) {
+      g = { titulo: a.titulo, origen: a.origen, veces: 0, detalles: [], queHacer: [] };
+      porClave.set(clave, g);
+      grupos.push(g);
+    }
+    g.veces += 1;
+    sumar(g.detalles, a.detalle);
+    sumar(g.queHacer, a.queHacer);
   }
   return grupos;
 };
@@ -95,7 +107,7 @@ const Titulo = ({ children, extra }: { children: React.ReactNode; extra?: React.
 );
 
 const Chip = ({ children, verde }: { children: React.ReactNode; verde?: boolean }) => (
-  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${verde ? 'bg-[#00a884]/20 text-[#5fe0c0]' : 'bg-white/10 text-gray-200'}`}>
+  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold max-w-full break-words ${verde ? 'bg-[#00a884]/20 text-[#5fe0c0]' : 'bg-white/10 text-gray-200'}`}>
     {children}
   </span>
 );
@@ -206,7 +218,8 @@ const COLORES_NIVEL = ['#00a884', '#60A5FA', '#F59E0B', '#A78BFA', '#94A3B8'];
 const ContextoAtencion = ({ r }: { r: ResumenPostincapacidad }) => {
   const niveles = (r.porNivel || []).filter((n) => n.dias > 0);
   const totalNivel = niveles.reduce((s, n) => s + n.dias, 0) || 1;
-  const nada = !niveles.length && !r.origenes?.length && !r.prestadores?.length;
+  const prestadores = (r.prestadores || []).filter(Boolean);
+  const nada = !niveles.length && !r.origenes?.length && !prestadores.length;
   return (
     <Card>
       <Titulo>Contexto de la atención</Titulo>
@@ -234,10 +247,10 @@ const ContextoAtencion = ({ r }: { r: ResumenPostincapacidad }) => {
           </div>
         </div>
       )}
-      {r.prestadores?.length > 0 && (
+      {prestadores.length > 0 && (
         <div>
           <div className="text-xs text-gray-400 mb-1.5">Quién los emitió</div>
-          <div className="flex flex-wrap gap-1.5">{r.prestadores.map((p) => <Chip key={p}>{p}</Chip>)}</div>
+          <div className="flex flex-wrap gap-1.5">{prestadores.map((p, i) => <Chip key={p + i}>{p}</Chip>)}</div>
         </div>
       )}
     </Card>
@@ -269,18 +282,21 @@ const PuntosAVerificar = ({ r }: { r: ResumenPostincapacidad }) => {
                 </span>
                 <span className="text-gray-500 transition-transform group-open:rotate-90 flex-none">›</span>
               </summary>
-              {(a.detalle || a.queHacer) && (
+              {(a.detalles.length > 0 || a.queHacer.length > 0) && (
                 <div className="px-3.5 pb-3 sm:pl-12 text-gray-300">
                   <span className={`sm:hidden inline-block mb-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${calculo ? 'bg-indigo-500/20 text-indigo-200' : 'bg-amber-500/20 text-amber-200'}`}>
                     {calculo ? 'Cálculo' : 'Leído en los documentos'}
                   </span>
-                  {a.detalle && <div>{a.detalle}</div>}
-                  {a.queHacer && (
-                    <div className="mt-2 bg-sky-500/10 border border-sky-500/30 rounded-lg px-2.5 py-2 text-sky-100">
-                      <b className="block text-[11px] uppercase tracking-wider text-sky-300 mb-0.5">Qué hacer</b>
-                      {a.queHacer}
-                    </div>
+                  {a.detalles.length === 1 && <div>{a.detalles[0]}</div>}
+                  {a.detalles.length > 1 && (
+                    <ul className="list-disc pl-5 space-y-0.5">{a.detalles.map((t, j) => <li key={j}>{t}</li>)}</ul>
                   )}
+                  {a.queHacer.map((t, j) => (
+                    <div key={j} className="mt-2 bg-sky-500/10 border border-sky-500/30 rounded-lg px-2.5 py-2 text-sky-100">
+                      <b className="block text-[11px] uppercase tracking-wider text-sky-300 mb-0.5">Qué hacer</b>
+                      {t}
+                    </div>
+                  ))}
                 </div>
               )}
             </details>
@@ -339,7 +355,7 @@ const Resumen = ({ r }: { r: ResumenPostincapacidad }) => {
 
       <LineaDeTiempo r={r} />
 
-      <div className="grid grid-cols-1 md:grid-cols-[1.25fr_1fr] gap-3 mb-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 mb-3.5">
         <Diagnosticos r={r} />
         <ContextoAtencion r={r} />
       </div>
@@ -405,7 +421,7 @@ export const PostincapacidadResumenModal = ({ isOpen, onClose, historiaId, pacie
       <div
         role="dialog"
         aria-modal="true"
-        className="bg-[#1f2c34] sm:rounded-2xl shadow-2xl w-full max-w-[1040px] max-h-screen sm:max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-[#1f2c34] sm:rounded-2xl shadow-2xl w-full max-w-[1040px] max-h-[100dvh] sm:max-h-[92vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-gray-700 bg-[#111b21]">
