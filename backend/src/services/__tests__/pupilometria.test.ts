@@ -49,7 +49,7 @@ describe('limpiarPupilometria', () => {
 
   it('sin una sola cifra medida (no se vio la cara) cuenta como no realizada', () => {
     const sinCara = { realizado: true, secciones: [
-      { title: 'Pupilas', rows: [{ label: 'Ratio', od: '—', oi: '—' }, { label: 'Dif', value: '—' }], flags: [['warn', 'No se pudo medir']] },
+      { title: 'Pupilas', rows: [{ label: 'Ratio', od: '—', oi: '—' }, { label: 'Dif', value: '—' }, { label: 'Constricción', od: '— %', oi: 'NaN %' }], flags: [['warn', 'No se pudo medir']] },
       [], 'x',
     ] };
     const p = limpiarPupilometria(sinCara, 'S', ahora);

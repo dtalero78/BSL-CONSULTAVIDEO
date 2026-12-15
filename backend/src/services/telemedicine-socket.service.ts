@@ -27,6 +27,11 @@ const MAX_BYTES_PUPILOMETRIA = 50_000;
 // Lo que puede tardar el paciente en tocar Empezar, permitir la cámara y hacer la prueba
 const VIGENCIA_SOLICITUD_MS = 15 * 60 * 1000;
 
+function esAvisoSuelto(data: unknown): boolean {
+  const estado = data && typeof data === 'object' ? (data as { estado?: unknown }).estado : null;
+  return estado === 'camara-no-volvio' || estado === 'cancelada';
+}
+
 function salaPupilometria(data: unknown): string | null {
   const roomName = data && typeof data === 'object' ? (data as { roomName?: unknown }).roomName : null;
   if (typeof roomName !== 'string' || !roomName || roomName.length > 200) return null;
@@ -114,8 +119,11 @@ class TelemedicineSocketService {
     if (evento === 'pupilometria-iniciar') {
       this.pupilometriasPendientes.set(sala, { solicitante: socket.id, hasta: ahora + VIGENCIA_SOLICITUD_MS });
     } else if (evento === 'pupilometria-cancelar') {
-      if (!pendiente || pendiente.solicitante !== socket.id) return;
+      // Cualquiera del cuarto: solo cierra una pantalla que espera un toque, y el médico pudo
+      // haber reconectado con otro socket.id
       this.pupilometriasPendientes.delete(sala);
+    } else if (evento === 'pupilometria-estado' && esAvisoSuelto(data)) {
+      // "La cámara no volvió" y "cancelada" pasan siempre: pueden llegar después de un cancelar
     } else {
       if (!pendiente || pendiente.hasta < ahora || pendiente.solicitante === socket.id) return;
       if (evento === 'pupilometria-resultado') this.pupilometriasPendientes.delete(sala);

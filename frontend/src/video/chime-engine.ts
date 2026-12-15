@@ -480,9 +480,14 @@ export class ChimeVideoEngine implements VideoEngine, ChimeVideoEngineLike {
   async recuperarCamara(): Promise<boolean> {
     if (!this.session || !this.chosenVideoDeviceId) return false;
     const esperas = [0, 300, 1000, 2000, 4000];
-    for (const ms of esperas) {
+    for (const [i, ms] of esperas.entries()) {
       if (ms) await new Promise((r) => setTimeout(r, ms));
       if (!this.session) return false;
+      // Tras un fallo, sin efecto de fondo: Chime no reintenta el mismo VideoTransformDevice
+      // (sale temprano diciendo que ya está elegido) y la llamada quedaría sin cámara.
+      if (i > 0 && this.currentVideoTransformDevice) {
+        await this.disposeVideoTransform().catch(() => undefined);
+      }
       try {
         await this.session.audioVideo.startVideoInput(this.currentVideoTransformDevice ?? this.chosenVideoDeviceId);
         // Si el paciente tenía la cámara apagada a propósito, se queda apagada

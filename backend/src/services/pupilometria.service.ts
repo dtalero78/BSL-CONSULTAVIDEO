@@ -114,7 +114,8 @@ export function limpiarPupilometria(entrada: unknown, medico: string, ahora = ne
   }
   // Sin una sola cifra medida (no se vio la cara, o la pupila no se pudo leer) cuenta como no
   // realizada: así la regla de abajo no deja que pise una anterior que sí se midió.
-  const sinDato = (v?: string) => v === undefined || v === '—' || v === '-';
+  // fmt() del escáner pinta un dato faltante como "—" (con unidad: "— %", "— ms") o "NaN"
+  const sinDato = (v?: string) => v === undefined || /^(—|-|NaN)?\s*(%|ms)?$/i.test(v.trim());
   const conCifras = prueba.secciones.filter((sec) => sec.rows.some((f) => !sinDato(f.od) || !sinDato(f.oi) || !sinDato(f.value)));
   if (conCifras.length === 0) {
     return {
@@ -163,7 +164,7 @@ export class PupilometriaService {
         // Una no realizada nunca pisa una hecha (igual que la prueba de ojos del asistente)
         if (!prueba.realizado && orden.rows[0].ya_hecha) {
           await cliente.query('ROLLBACK');
-          return { guardada: false, conservada: true, realizado: false, fecha: prueba.fecha };
+          return { guardada: false, conservada: true, realizado: false, motivo: prueba.motivo, fecha: prueba.fecha };
         }
         await cliente.query(
           `UPDATE "HistoriaClinica"
@@ -194,7 +195,7 @@ export class PupilometriaService {
     } finally {
       cliente.release();
     }
-    return { guardada: true, conservada: false, realizado: prueba.realizado, fecha: prueba.fecha };
+    return { guardada: true, conservada: false, realizado: prueba.realizado, motivo: prueba.motivo, fecha: prueba.fecha };
   }
 }
 

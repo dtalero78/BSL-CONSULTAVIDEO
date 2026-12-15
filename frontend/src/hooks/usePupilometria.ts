@@ -74,6 +74,8 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
   const socketRef = useRef<Socket | null>(null);
   const [conectado, setConectado] = useState(false);
   const [fase, setFase] = useState<FaseMedico>('inactiva');
+  const faseRef = useRef<FaseMedico>('inactiva');
+  faseRef.current = fase;
   const [resultado, setResultado] = useState<ResultadoPupilometria | null>(null);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [sinConfirmar, setSinConfirmar] = useState(false);
@@ -97,6 +99,10 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     try {
       const respuesta = await apiService.guardarPupilometria(id, m, r);
       setConservada(!!respuesta?.conservada);
+      // Se muestra lo que quedó guardado: sin ninguna cifra medida el servidor la deja no realizada
+      if (r.realizado && respuesta && respuesta.realizado === false) {
+        setResultado({ realizado: false, motivo: respuesta.motivo });
+      }
       setFase('guardada');
     } catch (error: any) {
       setFase('error-guardar');
@@ -118,6 +124,8 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
         return;
       }
       if (estado !== 'recibida' && estado !== 'en-curso' && estado !== 'camara-negada' && estado !== 'cancelada') return;
+      if (!['enviada', 'recibida', 'en-curso', 'camara-negada'].includes(faseRef.current)) return;
+      faseRef.current = estado;
       if (relojRef.current) clearTimeout(relojRef.current);
       setSinConfirmar(false);
       setFase(estado);
@@ -125,7 +133,10 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     socket.on('pupilometria-resultado', (data: { resultado?: ResultadoPupilometria }) => {
       const r = data?.resultado;
       if (!r || typeof r !== 'object' || typeof r.realizado !== 'boolean') return;
+      // Solo si este navegador la pidió y la está esperando: nada llega a la historia sin pedirlo
+      if (!['enviada', 'recibida', 'en-curso', 'camara-negada'].includes(faseRef.current)) return;
       if (relojRef.current) clearTimeout(relojRef.current);
+      faseRef.current = 'guardando';
       setResultado(r);
       void guardar(r);
     });
@@ -145,6 +156,7 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     setSinConfirmar(false);
     setConservada(false);
     setCamaraNoVolvio(false);
+    faseRef.current = 'enviada';
     setFase('enviada');
     socket.emit('pupilometria-iniciar', { roomName });
     if (relojRef.current) clearTimeout(relojRef.current);
@@ -156,6 +168,7 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     socketRef.current?.emit('pupilometria-cancelar', { roomName });
     if (relojRef.current) clearTimeout(relojRef.current);
     setSinConfirmar(false);
+    faseRef.current = 'inactiva';
     setFase('inactiva');
   }, [roomName]);
 

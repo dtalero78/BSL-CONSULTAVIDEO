@@ -546,7 +546,7 @@ class ApiService {
     historiaId: string,
     medico: string,
     resultado: unknown
-  ): Promise<{ guardada: boolean; conservada: boolean }> {
+  ): Promise<{ guardada: boolean; conservada: boolean; realizado: boolean; motivo?: string }> {
     const res = await this.client.post(
       `/api/video/pupilometria/${encodeURIComponent(historiaId)}`,
       { resultado },
