@@ -8,14 +8,17 @@
 //   POST /api/video/medicina-general/:historiaId/cerrar   → cierra (firma) la consulta
 //
 // El tenant sale del hostname, igual que GET /api/video/medical-history. Las rutas de
-// la consulta piden la sesión del médico (Authorization: Bearer <token>, ver
-// `requerirSesion`) y solo dejan entrar al médico asignado a la orden.
+// la consulta piden el alias del médico (cabecera X-Medico, ver `requerirSesion`) y solo
+// dejan entrar al médico asignado a la orden.
+//
+// Sin PIN (Daniel, 15-dic-2026): el médico ve, llena y firma solo con su código, igual que
+// entra al panel. El PIN (POST /sesion) quedó sin uso en el panel.
 //
 // Nunca 502/503/504 (Cloudflare los reemplaza por su página).
 // ============================================================================
 
 import { NextFunction, Request, Response } from 'express';
-import { extraerBearer } from '../services/medicina-general/sesion';
+import { normalizarAlias } from '../services/medicina-general/sesion';
 import medicinaGeneralService, { ErrorHttp, MedicinaGeneralService } from '../services/medicina-general.service';
 import tenantService from '../services/tenant.service';
 
@@ -81,14 +84,15 @@ export function crearControladorMedicinaGeneral(
       }
     },
 
-    /** Middleware: exige una sesión vigente de esta IPS; si no, 401 SESION_REQUERIDA. */
+    /**
+     * Middleware: el alias del médico viene en X-Medico (sin PIN desde el 15-dic-2026). El servicio
+     * igual verifica que sea el médico asignado a la orden (403 si no).
+     */
     requerirSesion: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
-        const token = extraerBearer(req.headers.authorization);
-        const tenantId = await resolverTenant(req);
-        const medico = token ? await servicio.medicoDeSesion(tenantId, token) : null;
-        if (!medico) {
-          res.status(401).json({ error: 'Ingresa con tu PIN para continuar', codigo: 'SESION_REQUERIDA' });
+        const medico = normalizarAlias(req.headers['x-medico']);
+        if (!medico || medico.length > 100) {
+          res.status(401).json({ error: 'Falta el código del médico', codigo: 'SESION_REQUERIDA' });
           return;
         }
         req.medicoSesion = medico;

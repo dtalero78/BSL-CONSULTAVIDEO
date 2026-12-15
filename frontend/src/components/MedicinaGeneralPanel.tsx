@@ -25,7 +25,7 @@ interface Props {
   medicoAsignado?: string;
 }
 
-// --- Sesión con PIN: el token se guarda por médico en sessionStorage (muere al cerrar la pestaña) ---
+// --- Médico de la consulta: desde el 15-dic-2026 sin PIN; el "token" es su alias ---
 interface SesionGuardada {
   token: string;
   medico: string;
@@ -34,24 +34,7 @@ interface SesionGuardada {
 
 const claveSesion = (alias: string) => `mg-sesion:${alias.trim().toUpperCase()}`;
 
-function leerSesion(alias: string | undefined): SesionGuardada | null {
-  if (!alias || !alias.trim()) return null;
-  try {
-    const s = JSON.parse(sessionStorage.getItem(claveSesion(alias)) || 'null') as SesionGuardada | null;
-    // Margen de un minuto para no mandar un token a punto de vencer.
-    return s?.token && new Date(s.expira_at).getTime() > Date.now() + 60000 ? s : null;
-  } catch {
-    return null;
-  }
-}
 
-function guardarSesion(s: SesionGuardada): void {
-  try {
-    sessionStorage.setItem(claveSesion(s.medico), JSON.stringify(s));
-  } catch {
-    /* sin almacenamiento: la sesión vive solo en memoria */
-  }
-}
 
 function borrarSesion(alias: string | undefined): void {
   if (!alias) return;
@@ -387,13 +370,18 @@ function leerError(
         : crudo,
     campo,
     status: err?.response?.status,
-    // La sesión no existe o venció: hay que volver a pedir el PIN.
+    // No llegó el código del médico (401).
     sinSesion: err?.response?.status === 401 && data?.codigo === 'SESION_REQUERIDA',
   };
 }
 
 export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
-  const [sesion, setSesion] = useState<SesionGuardada | null>(() => leerSesion(medicoAsignado));
+  // Sin PIN (Daniel, 15-dic-2026): el médico asignado a la orden entra directo con su código.
+  const [sesion, setSesion] = useState<SesionGuardada | null>(() =>
+    medicoAsignado && medicoAsignado.trim()
+      ? { token: medicoAsignado.trim(), medico: medicoAsignado.trim(), expira_at: '' }
+      : null
+  );
   const tokenRef = useRef<string | null>(sesion?.token ?? null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -441,7 +429,7 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historiaId]);
 
-  /** El token ya no sirve: se pide el PIN otra vez. Lo escrito sigue en memoria (formRef). */
+  /** No se pudo identificar al médico: se muestra el aviso. Lo escrito sigue en memoria (formRef). */
   function perderSesion() {
     borrarSesion(sesionRef.current?.medico);
     tokenRef.current = null;
@@ -468,8 +456,8 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
       sucioRef.current = true;
       const e = leerError(err, 'No se pudo guardar el borrador', mapa);
       if (e.sinSesion) {
-        // Se guarda apenas el médico vuelva a ingresar el PIN (sucioRef sigue en true).
-        setEstado({ tipo: 'error', mensaje: 'La sesión venció: ingresa tu PIN para seguir guardando' });
+        // Lo escrito sigue en memoria (sucioRef sigue en true).
+        setEstado({ tipo: 'error', mensaje: 'No se pudo identificar al médico: recarga la página' });
         perderSesion();
         return;
       }
@@ -488,24 +476,13 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
     }
   }, [historiaId, cargar]);
 
-  // Sin sesión no se carga nada: se muestra el ingreso con PIN.
+  // Sin médico asignado no se carga nada: se muestra el aviso.
   useEffect(() => {
     if (tokenRef.current) void cargar();
     else setCargando(false);
   }, [cargar]);
 
-  /** Tras ingresar el PIN: si la consulta ya estaba en pantalla se reintenta lo pendiente; si no, se carga. */
-  const alIniciarSesion = (s: SesionGuardada) => {
-    guardarSesion(s);
-    tokenRef.current = s.token;
-    sesionRef.current = s;
-    setSesion(s);
-    if (formRef.current) {
-      if (sucioRef.current) void guardar();
-    } else {
-      void cargar();
-    }
-  };
+
 
   // Al desmontar (fin de la llamada, cambio de paciente) se guarda lo pendiente.
   useEffect(
@@ -556,7 +533,7 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
       const e = leerError(err, 'No se pudo cerrar la consulta', mapa);
       sucioRef.current = true; // no se cerró: lo escrito sigue pendiente de guardar
       if (e.sinSesion) {
-        setErrorCierre({ mensaje: 'La sesión venció. Ingresa tu PIN y vuelve a cerrar la consulta.' });
+        setErrorCierre({ mensaje: 'No se pudo identificar al médico: recarga la página y vuelve a cerrar la consulta.' });
         setConfirmandoCierre(false);
         perderSesion();
         return;
@@ -573,11 +550,9 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
   // ---------------------------------------------------------------------------
   if (!sesion) {
     return (
-      <IngresoPin
-        medicoAsignado={medicoAsignado || orden?.medico || undefined}
-        aviso={formRef.current ? 'Tu sesión venció. Lo que escribiste sigue aquí y se guarda al ingresar.' : undefined}
-        onIngreso={alIniciarSesion}
-      />
+      <div className="bg-[#1f2c34] rounded-xl p-6 text-white text-sm">
+        Esta orden no tiene médico asignado. Asígnale un médico en la plataforma para abrir la consulta.
+      </div>
     );
   }
 
@@ -1093,94 +1068,6 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
   );
 };
 
-// ----------------------------------------------------------------------------
-// Ingreso del médico con su PIN de 6 dígitos (sesión de 12 horas).
-// ----------------------------------------------------------------------------
-function IngresoPin({
-  medicoAsignado,
-  aviso,
-  onIngreso,
-}: {
-  medicoAsignado?: string;
-  aviso?: string;
-  onIngreso: (s: SesionGuardada) => void;
-}) {
-  const [medico, setMedico] = useState(medicoAsignado?.trim() || '');
-  const [pin, setPin] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const ingresar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!medico.trim() || !/^\d{6}$/.test(pin) || enviando) return;
-    setEnviando(true);
-    setError(null);
-    try {
-      const s = await apiService.iniciarSesionMedicinaGeneral(medico.trim(), pin);
-      onIngreso(s);
-    } catch (err: any) {
-      const status = err?.response?.status;
-      setError(
-        status === 429
-          ? 'PIN bloqueado 15 minutos por intentos fallidos. Intenta más tarde.'
-          : status === 401
-            ? 'Médico o PIN incorrectos'
-            : err?.response?.data?.error || 'No se pudo ingresar. Revisa la conexión e intenta de nuevo.'
-      );
-      setPin('');
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <div className="h-full flex flex-col bg-[#1f2c34] text-white">
-      <div className="p-4 border-b border-gray-700">
-        <h2 className="text-lg font-bold text-[#00a884]">Medicina General</h2>
-        <p className="text-xs text-gray-400">Ingresa con tu PIN para ver y firmar la consulta.</p>
-      </div>
-      <form onSubmit={ingresar} className="p-4 space-y-3">
-        {aviso && (
-          <div className="bg-amber-500/10 border border-amber-500/50 rounded-lg p-2 text-amber-200 text-xs">{aviso}</div>
-        )}
-        <div>
-          <label className={labelCls}>Médico</label>
-          <input
-            value={medico}
-            onChange={(e) => setMedico(e.target.value)}
-            readOnly={Boolean(medicoAsignado?.trim())}
-            placeholder="Tu código de médico"
-            autoComplete="username"
-            className={inputCls + (medicoAsignado?.trim() ? ' bg-[#2a3942] text-gray-300 cursor-not-allowed' : '')}
-          />
-        </div>
-        <div>
-          <label className={labelCls}>PIN (6 dígitos)</label>
-          <input
-            type="password"
-            inputMode="numeric"
-            autoComplete="current-password"
-            maxLength={6}
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-            autoFocus
-            className={inputCls + ' tracking-[0.5em] text-center text-lg'}
-          />
-        </div>
-        {error && (
-          <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-2 text-red-300 text-xs">{error}</div>
-        )}
-        <button
-          type="submit"
-          disabled={enviando || !medico.trim() || pin.length !== 6}
-          className="w-full bg-[#00a884] text-white px-4 py-2.5 rounded-lg hover:bg-[#008f6f] transition font-semibold disabled:bg-gray-600 disabled:cursor-not-allowed"
-        >
-          {enviando ? 'Ingresando…' : 'Ingresar'}
-        </button>
-      </form>
-    </div>
-  );
-}
 
 // ----------------------------------------------------------------------------
 // Typeahead CIE-10 (250 ms de espera tras la última tecla).

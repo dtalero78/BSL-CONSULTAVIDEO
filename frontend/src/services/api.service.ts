@@ -70,7 +70,8 @@ export interface SesionMedicinaGeneral {
   expira_at: string;
 }
 
-const cabeceraSesion = (token: string) => ({ Authorization: `Bearer ${token}` });
+// Sin PIN (15-dic-2026): el "token" es el alias del médico asignado a la orden.
+const cabeceraSesion = (medico: string) => ({ 'X-Medico': medico });
 
 export interface Cie10 {
   codigo: string;
