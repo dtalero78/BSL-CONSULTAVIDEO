@@ -142,6 +142,11 @@ export const PupilometriaMedico = (p: Props) => {
             </p>
           </div>
         )}
+        {enCurso && (
+          <button onClick={p.onCancelar} className="w-full text-xs text-gray-400 underline py-2">
+            Dejar de esperar (si el paciente se desconectó; podrá pedirla de nuevo)
+          </button>
+        )}
 
         {p.fase === 'cancelada' && <p className="text-gray-300">La prueba se canceló. No se guardó nada.</p>}
 
