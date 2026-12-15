@@ -664,7 +664,7 @@ const MedicalHistoryPanelInner = ({ historiaId, sueltaBase, onAppendToObservacio
   // Orden de medicina general (Grupo MOK / ORIONT): otro formulario y otra tabla.
   // Todo lo demás de este panel es solo para salud ocupacional.
   if (esOrdenMedicinaGeneral(data.tipoExamen)) {
-    return <MedicinaGeneralPanel historiaId={data.historiaId} medicoAsignado={data.medico} />;
+    return <MedicinaGeneralPanel key={data.medico || ''} historiaId={data.historiaId} medicoAsignado={data.medico} />;
   }
 
   return (

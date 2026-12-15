@@ -63,7 +63,7 @@ export interface PatientHistoryRecord {
 export const esOrdenMedicinaGeneral = (tipoExamen?: string | null): boolean =>
   (tipoExamen || '').trim().toLowerCase() === 'medicina general';
 
-/** Sesión del médico abierta con su PIN (rutas de medicina general). */
+/** Ya no se usa: era la sesión con PIN (quitado el 15-dic-2026). */
 export interface SesionMedicinaGeneral {
   token: string;
   medico: string;

@@ -21,7 +21,7 @@ import apiService, {
 
 interface Props {
   historiaId: string;
-  /** Alias del médico asignado a la orden (lo sabe MedicalHistoryPanel). Si falta, se escribe. */
+  /** Alias del médico asignado a la orden (lo sabe MedicalHistoryPanel). Sin él, no se abre. */
   medicoAsignado?: string;
 }
 
@@ -32,18 +32,9 @@ interface SesionGuardada {
   expira_at: string;
 }
 
-const claveSesion = (alias: string) => `mg-sesion:${alias.trim().toUpperCase()}`;
 
 
 
-function borrarSesion(alias: string | undefined): void {
-  if (!alias) return;
-  try {
-    sessionStorage.removeItem(claveSesion(alias));
-  } catch {
-    /* nada que borrar */
-  }
-}
 
 interface FilaFormula {
   medicamento: string;
@@ -431,11 +422,10 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
 
   /** No se pudo identificar al médico: se muestra el aviso. Lo escrito sigue en memoria (formRef). */
   function perderSesion() {
-    borrarSesion(sesionRef.current?.medico);
-    tokenRef.current = null;
-    sesionRef.current = null;
-    setSesion(null);
+    // Sin PIN no hay sesión que vencer: un 401 solo pasa si no llegó el código del médico. Se deja
+    // el formulario (lo escrito sigue en memoria) y se muestra el mensaje de recargar.
   }
+
 
   const guardar = useCallback(async () => {
     if (timerRef.current) clearTimeout(timerRef.current);
