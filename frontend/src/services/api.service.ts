@@ -539,6 +539,23 @@ class ApiService {
   }
 
   /**
+   * Guarda la pupilometría que corrió el celular del paciente en HistoriaClinica."pruebaPupilas".
+   * Solo el médico asignado a la orden (403 si es otro). Un reintento la reemplaza.
+   */
+  async guardarPupilometria(
+    historiaId: string,
+    medico: string,
+    resultado: unknown
+  ): Promise<{ guardada: boolean; conservada: boolean }> {
+    const res = await this.client.post(
+      `/api/video/pupilometria/${encodeURIComponent(historiaId)}`,
+      { resultado },
+      { headers: cabeceraSesion(medico) }
+    );
+    return res.data;
+  }
+
+  /**
    * Generar sugerencias médicas con IA
    */
   async generateAISuggestions(patientData: any): Promise<string> {

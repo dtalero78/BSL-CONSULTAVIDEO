@@ -150,6 +150,26 @@ Twilio tracks must be attached to DOM elements in specific useEffect patterns. S
 4. Effect applied to `LocalVideoTrack` via `track.addProcessor()`
 5. Real-time processing without disconnecting from call
 
+### Pupilometría pedida por el médico (Daniel, 15-dic-2026)
+
+Botón "Pupilometría" (ojo) en los controles del médico. Al paciente se le abre en su celular la
+prueba de pupilas del asistente virtual (ASISTENTE-MEDICO-BSL, `examenPupilas` en
+`static/js/ojos.js`), cargada desde su dominio igual que la visiometría de BSL-PLATAFORMA2.
+
+- Flujo: `hooks/usePupilometria.ts` (socket `/telemedicine`, cuarto `pupil:<sala>`; el backend solo
+  reenvía, `telemedicine-socket.service.ts`) → `PupilometriaPaciente.tsx` (el paciente toca
+  Empezar: desbloquea la voz en iPhone y es su sí) → el resultado vuelve al médico →
+  `PupilometriaMedico.tsx` lo muestra y el navegador del médico lo guarda con
+  `POST /api/video/pupilometria/:historiaId` (X-Medico = alias del médico asignado; 403 si es otro).
+- Se guarda en `HistoriaClinica."pruebaPupilas"` (migración 0031 de BSL-PLATAFORMA2), **aparte de
+  `pruebaOjos`** para no pisar la prueba completa. Una no realizada nunca pisa una hecha. El
+  servidor reconstruye el resultado campo por campo (`limpiarPupilometria`): viene del celular.
+- **La cámara de la llamada se suelta mientras mide** (`soltarCamara`/`recuperarCamara` en
+  `chime-engine.ts`): a 640x360 la pupila mide pocos píxeles y en móvil la cámara admite un solo
+  stream. El audio sigue; el médico no ve al paciente esos ~55 s. Mientras mide, el médico no habla
+  (escuchar con atención dilata la pupila).
+- Resultados experimentales (iris oscuros dan diferencias falsas): apoyo, no diagnóstico.
+
 ### Phone Number Formatting (International Support)
 
 **Function**: `formatTelefono()` in `backend/panel-consultamedica-wix.json`

@@ -3,10 +3,13 @@ import apiService from '../services/api.service';
 import { useVideoRoom } from '../hooks/useVideoRoom';
 import { useBackgroundEffects } from '../hooks/useBackgroundEffects';
 import { usePosturalAnalysis } from '../hooks/usePosturalAnalysis';
+import { usePupilometriaMedico, usePupilometriaPaciente } from '../hooks/usePupilometria';
 import { Participant } from './Participant';
 import { VideoControls } from './VideoControls';
 import { PosturalAnalysisModal } from './PosturalAnalysisModal';
 import { PosturalAnalysisPatient } from './PosturalAnalysisPatient';
+import { PupilometriaMedico } from './PupilometriaMedico';
+import { PupilometriaPaciente } from './PupilometriaPaciente';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { TenantLogo } from './TenantLogo';
 import { primeRemoteAudio } from '../video/remote-audio';
@@ -26,12 +29,14 @@ interface VideoRoomProps {
   historiaId?: string; // ID de la historia clínica
   documento?: string; // Documento del paciente (para notificaciones en tiempo real)
   medicoCode?: string; // Código del médico (para Socket.io Rooms)
+  medicoAlias?: string; // Alias del médico de la sala (lo manda al guardar la pupilometría)
   sueltaBase?: SueltaBase; // Datos base cuando la historia aún no existe (consulta suelta)
   onLeave?: () => void;
 }
 
-export const VideoRoom = ({ identity, roomName, role, historiaId, documento, medicoCode, sueltaBase, onLeave }: VideoRoomProps) => {
+export const VideoRoom = ({ identity, roomName, role, historiaId, documento, medicoCode, medicoAlias, sueltaBase, onLeave }: VideoRoomProps) => {
   const [isPosturalAnalysisOpen, setIsPosturalAnalysisOpen] = useState(false);
+  const [isPupilometriaOpen, setIsPupilometriaOpen] = useState(false);
   const [appendToObservacionesFunc, setAppendToObservacionesFunc] = useState<((text: string) => void) | null>(null);
   // Referencia estable: si fuera una flecha inline, MedicalHistoryPanel re-registraría la función en
   // cada render, eso cambia este estado y vuelve a renderizar → ciclo infinito de renders.
@@ -85,6 +90,15 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
     endSession,
     sendPoseData,
   } = posturalAnalysis;
+
+  // Pupilometría (Daniel, 15-dic-2026): el médico la pide, el celular del paciente la corre.
+  const pupilometria = usePupilometriaMedico({
+    roomName,
+    historiaId,
+    medico: medicoAlias,
+    activo: role === 'doctor' && isConnected,
+  });
+  const pupilometriaPaciente = usePupilometriaPaciente({ roomName, activo: role === 'patient' && isConnected });
 
   // Aplicar fondo virtual BSL automáticamente al doctor cuando se conecta
   // (mismo fondo por defecto que en DigitalOcean). En Chime se procesa a
@@ -392,7 +406,37 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
         currentBackgroundEffect={currentEffect}
         showPosturalAnalysis={role === 'doctor'}
         onOpenPosturalAnalysis={handleOpenPosturalAnalysis}
+        showPupilometria={role === 'doctor'}
+        onOpenPupilometria={() => setIsPupilometriaOpen(true)}
       />
+
+      {role === 'doctor' && (
+        <PupilometriaMedico
+          abierto={isPupilometriaOpen}
+          onCerrar={() => setIsPupilometriaOpen(false)}
+          conectado={pupilometria.conectado}
+          pacienteEnLlamada={remoteParticipants.size > 0}
+          tieneOrden={!!historiaId && !!medicoAlias}
+          fase={pupilometria.fase}
+          resultado={pupilometria.resultado}
+          errorGuardar={pupilometria.errorGuardar}
+          sinConfirmar={pupilometria.sinConfirmar}
+          conservada={pupilometria.conservada}
+          onPedir={pupilometria.pedir}
+          onCancelar={pupilometria.cancelar}
+          onReintentarGuardar={pupilometria.reintentarGuardar}
+        />
+      )}
+
+      {role === 'patient' && (
+        <PupilometriaPaciente
+          solicitud={pupilometriaPaciente.solicitud}
+          cancelacion={pupilometriaPaciente.cancelacion}
+          room={room}
+          enviarEstado={pupilometriaPaciente.enviarEstado}
+          enviarResultado={pupilometriaPaciente.enviarResultado}
+        />
+      )}
 
       {/* Postural Analysis Modal - Only for doctors */}
       {role === 'doctor' && (

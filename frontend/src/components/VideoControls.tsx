@@ -14,6 +14,8 @@ interface VideoControlsProps {
   currentBackgroundEffect?: 'none' | 'blur' | 'virtual';
   showPosturalAnalysis?: boolean;
   onOpenPosturalAnalysis?: () => void;
+  showPupilometria?: boolean;
+  onOpenPupilometria?: () => void;
 }
 
 export const VideoControls = ({
@@ -30,6 +32,8 @@ export const VideoControls = ({
   currentBackgroundEffect = 'none',
   showPosturalAnalysis = false,
   onOpenPosturalAnalysis,
+  showPupilometria = false,
+  onOpenPupilometria,
 }: VideoControlsProps) => {
   return (
     <div className="bg-gradient-to-t from-black/80 via-black/60 to-transparent pb-safe">
@@ -97,6 +101,21 @@ export const VideoControls = ({
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+          </button>
+        )}
+
+        {/* Pupilometría - Solo para doctores */}
+        {showPupilometria && onOpenPupilometria && (
+          <button
+            onClick={onOpenPupilometria}
+            className="w-14 h-14 rounded-full bg-[#374045] hover:bg-[#4a5459] text-white transition-all flex items-center justify-center"
+            title="Pupilometría"
+            aria-label="Pupilometría"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              <circle cx="12" cy="12" r="3" strokeWidth={2} />
             </svg>
           </button>
         )}

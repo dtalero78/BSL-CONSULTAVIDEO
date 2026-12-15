@@ -462,6 +462,21 @@ export class ChimeVideoEngine implements VideoEngine, ChimeVideoEngineLike {
     return this.streamByAttendee.get(this.localAttendeeId) || null;
   }
 
+  /** La pupilometría necesita la cámara para ella sola (ver VideoEngine.soltarCamara). */
+  async soltarCamara(): Promise<boolean> {
+    if (!this.session || !this.chosenVideoDeviceId) return false;
+    this.session.audioVideo.stopLocalVideoTile();
+    await this.session.audioVideo.stopVideoInput();
+    return true;
+  }
+
+  async recuperarCamara(): Promise<void> {
+    if (!this.session || !this.chosenVideoDeviceId) return;
+    await this.session.audioVideo.startVideoInput(this.currentVideoTransformDevice ?? this.chosenVideoDeviceId);
+    // Si el paciente tenía la cámara apagada a propósito, se queda apagada
+    if (this.videoEnabled) this.session.audioVideo.startLocalVideoTile();
+  }
+
   getLocalAudioTracks(): MediaStreamTrack[] {
     return this.localAudioStream ? this.localAudioStream.getAudioTracks() : [];
   }

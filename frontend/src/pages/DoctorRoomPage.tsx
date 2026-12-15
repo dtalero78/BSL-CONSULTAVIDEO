@@ -54,6 +54,7 @@ export const DoctorRoomPage = () => {
         roomName={roomName}
         role="doctor"
         historiaId={historiaIdParam || undefined}
+        medicoAlias={doctorParam || doctorName}
         sueltaBase={sueltaBase}
         onLeave={handleLeaveCall}
       />

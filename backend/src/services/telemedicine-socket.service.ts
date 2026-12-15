@@ -20,6 +20,17 @@ interface PoseData {
   timestamp: number;
 }
 
+// Lo que el médico y el paciente se mandan para la pupilometría. `-estado`: 'recibida', 'en-curso',
+// 'camara-negada', 'cancelada'; `-resultado`: lo que devuelve examenPupilas (solo texto y cifras).
+const EVENTOS_PUPILOMETRIA = ['pupilometria-iniciar', 'pupilometria-cancelar', 'pupilometria-estado', 'pupilometria-resultado'];
+const MAX_BYTES_PUPILOMETRIA = 50_000;
+
+function salaPupilometria(data: unknown): string | null {
+  const roomName = data && typeof data === 'object' ? (data as { roomName?: unknown }).roomName : null;
+  if (typeof roomName !== 'string' || !roomName || roomName.length > 200) return null;
+  return `pupil:${roomName}`;
+}
+
 class TelemedicineSocketService {
   private io: Server | null = null;
   private sessions: Map<string, TelemedicineSession> = new Map();
@@ -54,11 +65,39 @@ class TelemedicineSocketService {
         this.handleEndSession(socket, data);
       });
 
+      // Pupilometría (Daniel, 15-dic-2026): el médico la pide, el celular del paciente la corre y
+      // le devuelve el resultado. El servidor solo reenvía dentro del cuarto `pupil:<sala>`; lo
+      // guarda el navegador del médico (POST /api/video/pupilometria/:historiaId).
+      socket.on('pupilometria-unirse', (data: unknown) => this.pupilometriaUnirse(socket, data));
+      for (const evento of EVENTOS_PUPILOMETRIA) {
+        socket.on(evento, (data: unknown) => this.pupilometriaReenviar(socket, evento, data));
+      }
+
       // Desconexión
       socket.on('disconnect', () => {
         this.handleDisconnect(socket);
       });
     });
+  }
+
+  private pupilometriaUnirse(socket: Socket, data: unknown) {
+    const sala = salaPupilometria(data);
+    if (!sala) return;
+    socket.join(sala);
+  }
+
+  /** Reenvía a los demás del cuarto, solo si quien manda ya está en él y el mensaje es chico. */
+  private pupilometriaReenviar(socket: Socket, evento: string, data: unknown) {
+    const sala = salaPupilometria(data);
+    if (!sala || !socket.rooms.has(sala)) return;
+    let carga: string;
+    try {
+      carga = JSON.stringify(data);
+    } catch {
+      return;
+    }
+    if (carga.length > MAX_BYTES_PUPILOMETRIA) return;
+    socket.to(sala).emit(evento, data);
   }
 
   private handleCreateSession(socket: Socket, data: { roomName: string; doctorIdentity: string }) {
