@@ -32,7 +32,7 @@ describe('limpiarPupilometria', () => {
   });
 
   it('corta textos largos y limita filas', () => {
-    const largo = { ...RESULTADO, secciones: [{ title: 'x'.repeat(5000), rows: Array.from({ length: 50 }, () => ({ label: 'a' })), flags: [] }] };
+    const largo = { ...RESULTADO, secciones: [{ title: 'x'.repeat(5000), rows: Array.from({ length: 50 }, () => ({ label: 'a', od: '0.3' })), flags: [] }] };
     const p = limpiarPupilometria(largo, 'SIXTA', ahora);
     expect(p.secciones[0].title!.length).toBe(100);
     expect(p.secciones[0].rows.length).toBe(12);
@@ -47,10 +47,21 @@ describe('limpiarPupilometria', () => {
     expect(p).toMatchObject({ realizado: false, motivo: 'No se pudo abrir la cámara (NotFoundError).', secciones: [] });
   });
 
+  it('sin una sola cifra medida (no se vio la cara) cuenta como no realizada', () => {
+    const sinCara = { realizado: true, secciones: [
+      { title: 'Pupilas', rows: [{ label: 'Ratio', od: '—', oi: '—' }, { label: 'Dif', value: '—' }], flags: [['warn', 'No se pudo medir']] },
+      [], 'x',
+    ] };
+    const p = limpiarPupilometria(sinCara, 'S', ahora);
+    expect(p.realizado).toBe(false);
+    expect(p.motivo).toMatch(/No se pudo medir la pupila/);
+    expect(p.secciones).toEqual([]);
+  });
+
   it('400 sin forma mínima', () => {
     expect(() => limpiarPupilometria(null, 'S')).toThrow(/Falta/);
     expect(() => limpiarPupilometria({ secciones: [] }, 'S')).toThrow(/si la prueba se hizo/);
-    expect(() => limpiarPupilometria({ realizado: true, secciones: [] }, 'S')).toThrow(/sin resultados/);
+    expect(limpiarPupilometria({ realizado: true, secciones: [] }, 'S').realizado).toBe(false);
   });
 });
 

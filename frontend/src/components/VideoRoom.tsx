@@ -422,6 +422,7 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
           errorGuardar={pupilometria.errorGuardar}
           sinConfirmar={pupilometria.sinConfirmar}
           conservada={pupilometria.conservada}
+          camaraNoVolvio={pupilometria.camaraNoVolvio}
           onPedir={pupilometria.pedir}
           onCancelar={pupilometria.cancelar}
           onReintentarGuardar={pupilometria.reintentarGuardar}

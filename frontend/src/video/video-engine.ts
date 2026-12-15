@@ -168,10 +168,11 @@ export interface VideoEngine {
   /**
    * Opcionales (solo Chime): suelta la cámara de la llamada y la vuelve a tomar. Los usa la
    * pupilometría, que abre la suya a 1280x960 (a 640x360 la pupila mide pocos píxeles y en móvil
-   * la cámara admite un solo stream). El audio sigue mientras tanto. `soltarCamara` dice si la soltó.
+   * la cámara admite un solo stream). El audio sigue mientras tanto. `soltarCamara` dice si la soltó;
+   * `recuperarCamara` reintenta y dice si volvió.
    */
   soltarCamara?(): Promise<boolean>;
-  recuperarCamara?(): Promise<void>;
+  recuperarCamara?(): Promise<boolean>;
 
   getLocalAudioTracks(): MediaStreamTrack[];
   /** Raw remote audio track(s) (all participants), for the consultation recorder. */

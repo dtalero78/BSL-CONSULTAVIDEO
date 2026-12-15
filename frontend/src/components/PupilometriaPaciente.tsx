@@ -80,6 +80,16 @@ function esperarToque(boton: HTMLButtonElement, guia: Guia | null, senal: AbortS
   });
 }
 
+/** AbortSignal.any no existe en Safari < 17.4: una señal que se aborta cuando cualquiera lo hace. */
+function unir(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const c = new AbortController();
+  for (const s of [a, b]) {
+    if (s.aborted) c.abort();
+    else s.addEventListener('abort', () => c.abort(), { once: true });
+  }
+  return c.signal;
+}
+
 /** Solo texto y cifras: lo que guarda la historia clínica. */
 function resumir(r: ResultadoPupilometria & { camara?: string }): ResultadoPupilometria & { camara?: string } {
   return r.realizado
@@ -105,6 +115,9 @@ export const PupilometriaPaciente = ({ solicitud, cancelacion, room, enviarEstad
   useEffect(() => {
     if (cancelacion > 0) abortRef.current?.abort();
   }, [cancelacion]);
+
+  // Si se sale de la llamada a mitad, la prueba que espera un toque se cierra
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     if (solicitud === 0) return;
@@ -139,68 +152,87 @@ export const PupilometriaPaciente = ({ solicitud, cancelacion, room, enviarEstad
       return;
     }
 
-    const ui = m.ojos.montarPruebaOjos(document.body);
-    ui.guia = m.guia;
+    let ui: UiPrueba | null = null;
+    let soltada = false;
     try {
+      ui = m.ojos.montarPruebaOjos(document.body);
+      ui.guia = m.guia;
+      // Salida propia del paciente: nunca queda atrapado en esta pantalla (p. ej. si el médico se fue)
+      const volver = document.createElement('button');
+      volver.type = 'button';
+      volver.textContent = 'Volver a la consulta';
+      volver.className = 'bsl-ojos-boton';
+      volver.style.background = 'transparent';
+      volver.style.border = '1px solid rgba(255,255,255,.35)';
+      ui.inicio.parentElement?.append(volver);
+      const salida = new AbortController();
+      volver.onclick = () => salida.abort();
+      const senalTotal = AbortSignal.any ? AbortSignal.any([senal, salida.signal]) : unir(senal, salida.signal);
+
       ui.paso.textContent = 'Pedida por tu médico';
       ui.titulo.textContent = 'Prueba de tus pupilas';
       ui.indicacion.textContent =
         'Tu médico te pidió una prueba corta de tus pupilas, guiada por voz (menos de un minuto). ' +
         'Mientras dura, el médico te oye pero no te ve. Sube el volumen y toca Empezar.';
       ui.inicio.hidden = false;
-      const empezo = await esperarToque(ui.inicio, m.guia, senal);
+      const empezo = await esperarToque(ui.inicio, m.guia, senalTotal);
       ui.inicio.hidden = true;
       if (!empezo) {
         a().enviarEstado('cancelada');
         return;
       }
+      volver.hidden = true; // ya midiendo no se corta: dura menos de un minuto
       a().enviarEstado('en-curso');
 
-      const sala = a().room;
-      let soltada = false;
       try {
-        soltada = (await sala?.soltarCamara?.()) ?? false;
+        soltada = (await a().room?.soltarCamara?.()) ?? false;
       } catch (error) {
         console.warn('[pupilometria] No se pudo soltar la cámara de la llamada:', error);
+        soltada = true; // pudo quedar a medias: se intenta recuperar igual
       }
 
-      let resultado: (ResultadoPupilometria & { camara?: string }) | null;
-      try {
-        for (;;) {
-          try {
-            resultado = await m.ojos.examenPupilas(ui);
+      let resultado: (ResultadoPupilometria & { camara?: string }) | null = null;
+      for (let intento = 1; ; intento++) {
+        try {
+          resultado = await m.ojos.examenPupilas(ui);
+          break;
+        } catch (error: any) {
+          if (error?.name !== 'NotAllowedError' && error?.name !== 'PermissionDeniedError') {
+            console.error('[pupilometria] Error en la prueba:', error);
+            resultado = { realizado: false, motivo: `Error inesperado (${error?.message || 'sin detalle'}).` };
             break;
-          } catch (error: any) {
-            if (error?.name !== 'NotAllowedError' && error?.name !== 'PermissionDeniedError') {
-              console.error('[pupilometria] Error en la prueba:', error);
-              resultado = { realizado: false, motivo: `Error inesperado (${error?.message || 'sin detalle'}).` };
-              break;
-            }
-            // Cámara negada: se le explica cómo permitirla; el médico puede cancelar
-            a().enviarEstado('camara-negada');
-            ui.titulo.textContent = 'Necesitamos tu cámara';
-            ui.indicacion.textContent =
-              'La prueba usa la cámara. Toca el candado junto a la dirección de la página, permite la cámara y vuelve a intentarlo.';
-            ui.estado.textContent = '';
-            ui.reintentar.hidden = false;
-            void m.guia.decir('camara');
-            const otraVez = await esperarToque(ui.reintentar, null, senal);
-            ui.reintentar.hidden = true;
-            if (!otraVez) {
-              resultado = null; // el médico la canceló: no se guarda nada
-              break;
-            }
-            a().enviarEstado('en-curso');
           }
-        }
-      } finally {
-        if (soltada) {
-          await a().room?.recuperarCamara?.().catch((error) => {
-            console.error('[pupilometria] No se pudo recuperar la cámara de la llamada:', error);
-          });
+          // Cámara negada. En iPhone y en el navegador de WhatsApp a veces no se puede permitir sin
+          // recargar: tras 3 intentos (o si toca Volver) se le devuelve a la consulta.
+          if (intento >= 3) {
+            resultado = { realizado: false, motivo: 'El paciente no pudo permitir la cámara.' };
+            break;
+          }
+          a().enviarEstado('camara-negada');
+          ui.titulo.textContent = 'Necesitamos tu cámara';
+          ui.indicacion.textContent =
+            'La prueba usa la cámara. Permite la cámara en el aviso o en la configuración del navegador y vuelve a intentarlo, o vuelve a la consulta.';
+          ui.estado.textContent = '';
+          ui.reintentar.hidden = false;
+          volver.hidden = false;
+          void m.guia.decir('camara');
+          const otraVez = await esperarToque(ui.reintentar, null, senalTotal);
+          ui.reintentar.hidden = true;
+          volver.hidden = true;
+          if (!otraVez) {
+            // El médico canceló: no se guarda nada. El paciente tocó Volver: queda el motivo.
+            resultado = senal.aborted ? null : { realizado: false, motivo: 'El paciente no permitió la cámara.' };
+            break;
+          }
+          a().enviarEstado('en-curso');
         }
       }
 
+      if (soltada) {
+        soltada = false;
+        const volvio = (await a().room?.recuperarCamara?.().catch(() => false)) ?? true;
+        if (!volvio) a().enviarEstado('camara-no-volvio');
+      }
       if (!resultado) {
         a().enviarEstado('cancelada');
         return;
@@ -210,9 +242,23 @@ export const PupilometriaPaciente = ({ solicitud, cancelacion, room, enviarEstad
       ui.indicacion.textContent = 'Ya vuelves con tu médico.';
       ui.estado.textContent = '';
       await m.guia.decir('pupilas-fin');
+    } catch (error: any) {
+      // Nada puede dejar al médico esperando ni al paciente sin consulta
+      console.error('[pupilometria] Falla inesperada:', error);
+      // La cámara primero: el aviso de que no volvió tiene que llegar antes que el resultado
+      if (soltada) {
+        soltada = false;
+        const volvio = (await a().room?.recuperarCamara?.().catch(() => false)) ?? true;
+        if (!volvio) a().enviarEstado('camara-no-volvio');
+      }
+      a().enviarResultado({ realizado: false, motivo: `Falla inesperada (${error?.message || 'sin detalle'}).` });
     } finally {
+      if (soltada) {
+        const volvio = (await a().room?.recuperarCamara?.().catch(() => false)) ?? true;
+        if (!volvio) a().enviarEstado('camara-no-volvio');
+      }
       m.guia.apagar();
-      ui.quitar();
+      ui?.quitar();
     }
   }
 

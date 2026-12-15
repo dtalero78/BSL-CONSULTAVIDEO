@@ -21,9 +21,11 @@ interface PoseData {
 }
 
 // Lo que el médico y el paciente se mandan para la pupilometría. `-estado`: 'recibida', 'en-curso',
-// 'camara-negada', 'cancelada'; `-resultado`: lo que devuelve examenPupilas (solo texto y cifras).
+// 'camara-negada', 'cancelada', 'camara-no-volvio'; `-resultado`: lo que devuelve examenPupilas (solo texto y cifras).
 const EVENTOS_PUPILOMETRIA = ['pupilometria-iniciar', 'pupilometria-cancelar', 'pupilometria-estado', 'pupilometria-resultado'];
 const MAX_BYTES_PUPILOMETRIA = 50_000;
+// Lo que puede tardar el paciente en tocar Empezar, permitir la cámara y hacer la prueba
+const VIGENCIA_SOLICITUD_MS = 15 * 60 * 1000;
 
 function salaPupilometria(data: unknown): string | null {
   const roomName = data && typeof data === 'object' ? (data as { roomName?: unknown }).roomName : null;
@@ -34,6 +36,8 @@ function salaPupilometria(data: unknown): string | null {
 class TelemedicineSocketService {
   private io: Server | null = null;
   private sessions: Map<string, TelemedicineSession> = new Map();
+  // Pupilometrías pedidas y aún sin resultado, por cuarto (ver pupilometriaReenviar)
+  private pupilometriasPendientes: Map<string, { solicitante: string; hasta: number }> = new Map();
 
   initialize(io: Server) {
     this.io = io;
@@ -86,10 +90,16 @@ class TelemedicineSocketService {
     socket.join(sala);
   }
 
-  /** Reenvía a los demás del cuarto, solo si quien manda ya está en él y el mensaje es chico. */
+  /**
+   * Reenvía a los demás del cuarto. Quien manda entra al cuarto si no estaba: al reconectar,
+   * socket.io manda lo que tenía en cola ANTES del 'connect' que vuelve a unirlo, y sin esto el
+   * resultado de un celular que se cortó a mitad de la prueba se perdía.
+   * Estado y resultado solo pasan mientras hay una solicitud del médico vigente, y nunca de vuelta
+   * al socket que la pidió: así nadie le mete un resultado al médico sin que él lo haya pedido.
+   */
   private pupilometriaReenviar(socket: Socket, evento: string, data: unknown) {
     const sala = salaPupilometria(data);
-    if (!sala || !socket.rooms.has(sala)) return;
+    if (!sala) return;
     let carga: string;
     try {
       carga = JSON.stringify(data);
@@ -97,6 +107,19 @@ class TelemedicineSocketService {
       return;
     }
     if (carga.length > MAX_BYTES_PUPILOMETRIA) return;
+    if (!socket.rooms.has(sala)) socket.join(sala);
+
+    const ahora = Date.now();
+    const pendiente = this.pupilometriasPendientes.get(sala);
+    if (evento === 'pupilometria-iniciar') {
+      this.pupilometriasPendientes.set(sala, { solicitante: socket.id, hasta: ahora + VIGENCIA_SOLICITUD_MS });
+    } else if (evento === 'pupilometria-cancelar') {
+      if (!pendiente || pendiente.solicitante !== socket.id) return;
+      this.pupilometriasPendientes.delete(sala);
+    } else {
+      if (!pendiente || pendiente.hasta < ahora || pendiente.solicitante === socket.id) return;
+      if (evento === 'pupilometria-resultado') this.pupilometriasPendientes.delete(sala);
+    }
     socket.to(sala).emit(evento, data);
   }
 
@@ -297,6 +320,9 @@ class TelemedicineSocketService {
   // Cleanup de sesiones antiguas (> 24 horas)
   cleanupOldSessions() {
     const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    for (const [sala, pendiente] of this.pupilometriasPendientes.entries()) {
+      if (pendiente.hasta < Date.now()) this.pupilometriasPendientes.delete(sala);
+    }
 
     for (const [roomName, session] of this.sessions.entries()) {
       if (session.createdAt.getTime() < oneDayAgo && !session.isActive) {

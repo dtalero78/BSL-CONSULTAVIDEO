@@ -14,6 +14,7 @@ interface Props {
   errorGuardar: string | null;
   sinConfirmar: boolean;
   conservada: boolean;
+  camaraNoVolvio: boolean;
   onPedir: () => void;
   onCancelar: () => void;
   onReintentarGuardar: () => void;
@@ -143,6 +144,13 @@ export const PupilometriaMedico = (p: Props) => {
         )}
 
         {p.fase === 'cancelada' && <p className="text-gray-300">La prueba se canceló. No se guardó nada.</p>}
+
+        {p.camaraNoVolvio && (
+          <p className="text-amber-300">
+            La cámara del paciente no volvió a la llamada. Pídale que apague y prenda la cámara, o que salga y vuelva a
+            entrar con el mismo link.
+          </p>
+        )}
 
         {p.resultado && (p.fase === 'guardando' || p.fase === 'guardada' || p.fase === 'error-guardar') && (
           <>

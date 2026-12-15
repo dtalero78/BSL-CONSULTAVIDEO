@@ -112,9 +112,21 @@ export function limpiarPupilometria(entrada: unknown, medico: string, ahora = ne
         .filter(([, msg]) => msg !== ''),
     });
   }
-  if (prueba.secciones.length === 0) {
-    throw new ErrorHttp(400, 'La pupilometría llegó sin resultados', 'resultado.secciones');
+  // Sin una sola cifra medida (no se vio la cara, o la pupila no se pudo leer) cuenta como no
+  // realizada: así la regla de abajo no deja que pise una anterior que sí se midió.
+  const sinDato = (v?: string) => v === undefined || v === '—' || v === '-';
+  const conCifras = prueba.secciones.filter((sec) => sec.rows.some((f) => !sinDato(f.od) || !sinDato(f.oi) || !sinDato(f.value)));
+  if (conCifras.length === 0) {
+    return {
+      realizado: false,
+      motivo: 'No se pudo medir la pupila: no se detectó bien el rostro o los ojos del paciente.',
+      fecha: prueba.fecha,
+      secciones: [],
+      medico,
+      origen: 'teleconsulta',
+    };
   }
+  prueba.secciones = conCifras;
   return prueba;
 }
 

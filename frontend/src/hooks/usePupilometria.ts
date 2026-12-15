@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import apiService from '../services/api.service';
 
-export type EstadoPaciente = 'recibida' | 'en-curso' | 'camara-negada' | 'cancelada';
+export type EstadoPaciente = 'recibida' | 'en-curso' | 'camara-negada' | 'cancelada' | 'camara-no-volvio';
 
 export interface FilaPupilometria {
   label?: string;
@@ -79,6 +79,7 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
   const [sinConfirmar, setSinConfirmar] = useState(false);
   // La nueva no se pudo hacer y la historia conserva la anterior, que sí se hizo
   const [conservada, setConservada] = useState(false);
+  const [camaraNoVolvio, setCamaraNoVolvio] = useState(false);
   const relojRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Los datos de la orden pueden cambiar mientras el socket sigue abierto
   const ordenRef = useRef({ historiaId, medico });
@@ -111,6 +112,11 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     socket.on('disconnect', () => setConectado(false));
     socket.on('pupilometria-estado', (data: { estado?: string }) => {
       const estado = data?.estado;
+      // La cámara de la llamada no volvió tras la prueba: es un aviso, no cambia la fase
+      if (estado === 'camara-no-volvio') {
+        setCamaraNoVolvio(true);
+        return;
+      }
       if (estado !== 'recibida' && estado !== 'en-curso' && estado !== 'camara-negada' && estado !== 'cancelada') return;
       if (relojRef.current) clearTimeout(relojRef.current);
       setSinConfirmar(false);
@@ -138,6 +144,7 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     setErrorGuardar(null);
     setSinConfirmar(false);
     setConservada(false);
+    setCamaraNoVolvio(false);
     setFase('enviada');
     socket.emit('pupilometria-iniciar', { roomName });
     if (relojRef.current) clearTimeout(relojRef.current);
@@ -156,7 +163,7 @@ export function usePupilometriaMedico({ roomName, historiaId, medico, activo }: 
     if (resultado) void guardar(resultado);
   }, [resultado, guardar]);
 
-  return { conectado, fase, resultado, errorGuardar, sinConfirmar, conservada, pedir, cancelar, reintentarGuardar };
+  return { conectado, fase, resultado, errorGuardar, sinConfirmar, conservada, camaraNoVolvio, pedir, cancelar, reintentarGuardar };
 }
 
 interface OpcionesPaciente {

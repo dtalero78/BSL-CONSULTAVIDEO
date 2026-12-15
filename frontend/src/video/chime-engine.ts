@@ -466,15 +466,33 @@ export class ChimeVideoEngine implements VideoEngine, ChimeVideoEngineLike {
   async soltarCamara(): Promise<boolean> {
     if (!this.session || !this.chosenVideoDeviceId) return false;
     this.session.audioVideo.stopLocalVideoTile();
-    await this.session.audioVideo.stopVideoInput();
+    // Aunque stopVideoInput falle, el tile ya se apagó: quien llama tiene que recuperarla igual
+    await this.session.audioVideo.stopVideoInput().catch((error) => {
+      console.warn('[Chime] stopVideoInput falló:', error);
+    });
     return true;
   }
 
-  async recuperarCamara(): Promise<void> {
-    if (!this.session || !this.chosenVideoDeviceId) return;
-    await this.session.audioVideo.startVideoInput(this.currentVideoTransformDevice ?? this.chosenVideoDeviceId);
-    // Si el paciente tenía la cámara apagada a propósito, se queda apagada
-    if (this.videoEnabled) this.session.audioVideo.startLocalVideoTile();
+  /**
+   * Vuelve a tomar la cámara. En Android de gama baja el hardware tarda en liberarse después de que
+   * la prueba suelta la suya (NotReadableError): se reintenta con espera. false si no volvió.
+   */
+  async recuperarCamara(): Promise<boolean> {
+    if (!this.session || !this.chosenVideoDeviceId) return false;
+    const esperas = [0, 300, 1000, 2000, 4000];
+    for (const ms of esperas) {
+      if (ms) await new Promise((r) => setTimeout(r, ms));
+      if (!this.session) return false;
+      try {
+        await this.session.audioVideo.startVideoInput(this.currentVideoTransformDevice ?? this.chosenVideoDeviceId);
+        // Si el paciente tenía la cámara apagada a propósito, se queda apagada
+        if (this.videoEnabled) this.session.audioVideo.startLocalVideoTile();
+        return true;
+      } catch (error) {
+        console.warn(`[Chime] La cámara no volvió (reintento tras ${ms} ms):`, error);
+      }
+    }
+    return false;
   }
 
   getLocalAudioTracks(): MediaStreamTrack[] {
