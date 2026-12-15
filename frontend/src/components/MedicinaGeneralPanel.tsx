@@ -368,7 +368,7 @@ function leerError(
 
 export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
   // Sin PIN (Daniel, 15-dic-2026): el médico asignado a la orden entra directo con su código.
-  const [sesion, setSesion] = useState<SesionGuardada | null>(() =>
+  const [sesion] = useState<SesionGuardada | null>(() =>
     medicoAsignado && medicoAsignado.trim()
       ? { token: medicoAsignado.trim(), medico: medicoAsignado.trim(), expira_at: '' }
       : null
@@ -394,7 +394,6 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
   // Mientras se cierra, el formulario no acepta cambios: lo escrito después no iría en el cierre.
   const cerrandoRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sesionRef = useRef<SesionGuardada | null>(sesion);
 
   const cargar = useCallback(async () => {
     try {
