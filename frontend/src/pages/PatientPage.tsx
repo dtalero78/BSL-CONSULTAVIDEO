@@ -4,6 +4,7 @@ import { VideoRoom } from '../components/VideoRoom';
 import { TenantLogo } from '../components/TenantLogo';
 import { primeRemoteAudio } from '../video/remote-audio';
 import { esVistaAliado } from '../vista-aliado';
+import { PantallaAliado, TextoAliado, BotonAliado } from '../components/PantallaAliado';
 
 export const PatientPage = () => {
   const { roomName } = useParams<{ roomName: string }>();
@@ -52,17 +53,10 @@ export const PatientPage = () => {
 
   if (aliado && terminada) {
     return (
-      <div className="min-h-screen bg-[#0b141a] flex items-center justify-center p-4">
-        <div className="text-center max-w-sm w-full">
-          <p className="text-white text-lg mb-6">Saliste de la consulta.</p>
-          <button
-            onClick={() => { setTerminada(false); setIsInCall(true); }}
-            className="w-full bg-[#00a884] text-white px-6 py-3.5 rounded-xl hover:bg-[#008f6f] transition font-semibold shadow-lg"
-          >
-            Volver a entrar
-          </button>
-        </div>
-      </div>
+      <PantallaAliado>
+        <TextoAliado fuerte>Saliste de la consulta.</TextoAliado>
+        <BotonAliado onClick={() => { setTerminada(false); setIsInCall(true); }}>Volver a entrar</BotonAliado>
+      </PantallaAliado>
     );
   }
 

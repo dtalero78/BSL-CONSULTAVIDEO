@@ -14,6 +14,7 @@ import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { TenantLogo } from './TenantLogo';
 import { primeRemoteAudio } from '../video/remote-audio';
 import { esVistaAliado } from '../vista-aliado';
+import { PantallaAliado, TextoAliado, BotonAliado, AvatarMedico } from './PantallaAliado';
 
 interface SueltaBase {
   nombre: string;
@@ -160,6 +161,24 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
     setIsPosturalAnalysisOpen(false);
   };
 
+  if (error && role === 'patient' && esVistaAliado()) {
+    return (
+      <PantallaAliado>
+        <TextoAliado fuerte>No pudimos conectarte con tu médico</TextoAliado>
+        <TextoAliado>{error}</TextoAliado>
+        <BotonAliado
+          onClick={() => {
+            // Desbloquear el audio dentro de ESTE clic (es el que conecta).
+            primeRemoteAudio();
+            void connectToRoom();
+          }}
+        >
+          Reintentar
+        </BotonAliado>
+      </PantallaAliado>
+    );
+  }
+
   if (error) {
     return (
       <div className="min-h-screen bg-[#0b141a] flex items-center justify-center p-4">
@@ -192,29 +211,22 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
   // El botón sigue siendo un toque del paciente: ahí se desbloquea el audio (iPhone, WhatsApp).
   if (!isConnected && role === 'patient' && esVistaAliado()) {
     return (
-      <div className="min-h-screen bg-[#0b141a] flex items-center justify-center p-4">
-        <div className="text-center max-w-sm w-full">
-          <div className="w-24 h-24 rounded-full bg-[#2a3942] flex items-center justify-center mx-auto mb-4" aria-hidden="true">
-            <svg className="w-14 h-14 text-gray-300" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z" />
-            </svg>
-          </div>
-          {medicoCode && <p className="text-white font-medium mb-1">{medicoCode}</p>}
-          <p className="text-gray-400 text-sm mb-8">
-            {yaConecto ? 'La llamada terminó. Si fue un corte, puedes volver a entrar.' : 'Tu médico'}
-          </p>
-          <button
-            onClick={() => {
-              primeRemoteAudio();
-              void connectToRoom();
-            }}
-            disabled={isConnecting}
-            className="w-full bg-[#00a884] text-white px-6 py-3.5 rounded-xl hover:bg-[#008f6f] transition disabled:bg-gray-600 disabled:cursor-not-allowed font-semibold shadow-lg"
-          >
-            {isConnecting ? 'Conectando...' : yaConecto ? 'Volver a entrar' : 'Entrar a la consulta'}
-          </button>
-        </div>
-      </div>
+      <PantallaAliado>
+        <AvatarMedico />
+        {medicoCode && <TextoAliado fuerte>{medicoCode}</TextoAliado>}
+        <TextoAliado>
+          {yaConecto ? 'La llamada terminó. Si fue un corte, puedes volver a entrar.' : 'Tu médico'}
+        </TextoAliado>
+        <BotonAliado
+          onClick={() => {
+            primeRemoteAudio();
+            void connectToRoom();
+          }}
+          disabled={isConnecting}
+        >
+          {isConnecting ? 'Conectando...' : yaConecto ? 'Volver a entrar' : 'Entrar a la consulta'}
+        </BotonAliado>
+      </PantallaAliado>
     );
   }
 
