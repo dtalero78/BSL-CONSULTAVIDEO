@@ -216,6 +216,9 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
     licencia: (parametros.get('medico_licencia') || '').slice(0, 120),
   };
 
+  // En la llamada, el paciente de aliado ve el nombre completo del médico, no el alias (MOK, 17-dic).
+  const nombreMedicoParaPaciente = role === 'patient' && esVistaAliado() && medicoAliado.nombre ? medicoAliado.nombre : undefined;
+
   if (!isConnected && role === 'patient' && esVistaAliado()) {
     return (
       <PantallaAliado>
@@ -378,7 +381,7 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
               : 'absolute inset-0 w-full h-full'
             }
           `}>
-            <Participant participant={remoteParticipantArray[0]} />
+            <Participant participant={remoteParticipantArray[0]} nombre={nombreMedicoParaPaciente} />
           </div>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-[#0b141a]">

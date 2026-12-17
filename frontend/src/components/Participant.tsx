@@ -4,9 +4,12 @@ import type { NormalizedParticipant, NormalizedVideoRef } from '../video/video-e
 interface ParticipantProps {
   participant: NormalizedParticipant;
   isLocal?: boolean;
+  /** Nombre a mostrar en lugar de la identidad (paciente de aliado: el nombre completo del médico). */
+  nombre?: string;
 }
 
-export const Participant = ({ participant, isLocal = false }: ParticipantProps) => {
+export const Participant = ({ participant, isLocal = false, nombre }: ParticipantProps) => {
+  const etiqueta = nombre || participant.identity;
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [videoTrackRef, setVideoTrackRef] = useState<NormalizedVideoRef | null>(participant.videoTrackRef);
@@ -81,7 +84,7 @@ export const Participant = ({ participant, isLocal = false }: ParticipantProps) 
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600">
           <div className={`text-white font-bold ${isLocal ? 'text-4xl' : 'text-6xl sm:text-7xl md:text-8xl'}`}>
-            {participant.identity.charAt(0).toUpperCase()}
+            {etiqueta.charAt(0).toUpperCase()}
           </div>
         </div>
       )}
@@ -91,7 +94,7 @@ export const Participant = ({ participant, isLocal = false }: ParticipantProps) 
       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pb-2">
         <div className="flex items-center justify-between">
           <span className="text-white font-semibold text-sm sm:text-base drop-shadow-lg">
-            {isLocal ? 'Tú' : participant.identity}
+            {isLocal ? 'Tú' : etiqueta}
           </span>
           <div className="flex gap-2">
             {!audioTrackRef && (
