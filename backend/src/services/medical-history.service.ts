@@ -374,7 +374,12 @@ class MedicalHistoryService {
    * Obtiene el historial de consultas anteriores de un paciente por su numeroId (documento de identidad)
    * Retorna todas las consultas completadas (atendido = 'ATENDIDO') ordenadas por fecha descendente
    */
-  async getPatientHistory(numeroId: string, tenantId: string = 'bsl'): Promise<PatientHistoryRecord[]> {
+  /**
+   * Consultas anteriores de una cédula. El detalle de medicina general (motivo, examen, fórmula…) solo
+   * va con `incluirMedicinaGeneral`, que usa la ruta del panel de medicina general después de
+   * verificar que quien pide es el médico asignado; la ruta abierta por cédula no lo entrega.
+   */
+  async getPatientHistory(numeroId: string, tenantId: string = 'bsl', incluirMedicinaGeneral = false): Promise<PatientHistoryRecord[]> {
     try {
       console.log(`📋 Obteniendo historial de consultas para paciente: ${numeroId}`);
 
@@ -438,7 +443,7 @@ class MedicalHistoryService {
         talla: row.talla,
         peso: row.peso,
         atendido: row.atendido,
-        medicinaGeneral: row.es_medicina_general
+        medicinaGeneral: incluirMedicinaGeneral && row.es_medicina_general
           ? {
               motivo: row.motivo_consulta,
               enfermedadActual: row.enfermedad_actual,

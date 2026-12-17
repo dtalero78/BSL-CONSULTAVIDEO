@@ -16,25 +16,26 @@ export interface SoporteTeleconsulta {
   creado_at: string;
 }
 
-function cabeceras(medico: string) {
+function cabeceras(medico: string, tenantId: string) {
   const token = process.env.INTERNAL_API_TOKEN;
   if (!token) throw new Error('INTERNAL_API_TOKEN no configurado');
-  return { 'X-Internal-Token': token, 'X-Medico': medico };
+  // X-Tenant-Id: la plataforma resuelve la IPS por esta cabecera (si no, por su hostname = bsl).
+  return { 'X-Internal-Token': token, 'X-Medico': medico, 'X-Tenant-Id': tenantId };
 }
 
 /** Solo las órdenes de teleconsulta de aliado tienen documentos del paciente. */
 export const esOrdenDeAliado = (historiaId: string): boolean => /^tco_[A-Za-z0-9_-]{6,60}$/.test(historiaId);
 
-export async function listarSoportes(historiaId: string, medico: string): Promise<SoporteTeleconsulta[]> {
+export async function listarSoportes(historiaId: string, medico: string, tenantId: string): Promise<SoporteTeleconsulta[]> {
   if (!esOrdenDeAliado(historiaId)) return [];
-  const r = await axios.get(`${BASE}${RUTA}/${encodeURIComponent(historiaId)}`, { headers: cabeceras(medico), timeout: 15000 });
+  const r = await axios.get(`${BASE}${RUTA}/${encodeURIComponent(historiaId)}`, { headers: cabeceras(medico, tenantId), timeout: 15000 });
   return Array.isArray(r.data?.data) ? r.data.data : [];
 }
 
-export async function leerSoporte(historiaId: string, id: number, medico: string): Promise<{ mime: string; buffer: Buffer } | null> {
+export async function leerSoporte(historiaId: string, id: number, medico: string, tenantId: string): Promise<{ mime: string; buffer: Buffer } | null> {
   if (!esOrdenDeAliado(historiaId) || !Number.isInteger(id) || id <= 0) return null;
   const r = await axios.get(`${BASE}${RUTA}/${encodeURIComponent(historiaId)}/${id}`, {
-    headers: cabeceras(medico),
+    headers: cabeceras(medico, tenantId),
     responseType: 'arraybuffer',
     timeout: 30000,
     validateStatus: (s) => s === 200 || s === 404,

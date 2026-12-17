@@ -6,6 +6,8 @@ interface PatientHistoryModalProps {
   onClose: () => void;
   numeroId: string;
   patientName: string;
+  /** Otra forma de cargar el historial (p. ej. la ruta autenticada del panel de medicina general). */
+  cargar?: () => Promise<PatientHistoryRecord[]>;
 }
 
 export const PatientHistoryModal = ({
@@ -13,6 +15,7 @@ export const PatientHistoryModal = ({
   onClose,
   numeroId,
   patientName,
+  cargar,
 }: PatientHistoryModalProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +32,7 @@ export const PatientHistoryModal = ({
     try {
       setIsLoading(true);
       setError(null);
-      const data = await apiService.getPatientHistory(numeroId);
+      const data = cargar ? await cargar() : await apiService.getPatientHistory(numeroId);
       setHistory(data);
     } catch (err: any) {
       setError(err.message || 'Error al cargar historial');
@@ -267,7 +270,7 @@ const DetalleMedicinaGeneral = ({ mg }: { mg: NonNullable<PatientHistoryRecord['
     ) : null;
   const dx = (mg.diagnosticos || []).map((d) => `${d.codigo} ${d.descripcion || ''}${d.tipo === 'principal' ? ' (principal)' : ''}`).join('\n');
   const formula = (mg.formula || [])
-    .map((f) => [f.medicamento, f.concentracion, f.dosis, f.frecuencia, f.duracion_dias ? `${f.duracion_dias} días` : ''].filter(Boolean).join(' · '))
+    .map((f) => [f.medicamento, f.concentracion, f.dosis, f.via, f.frecuencia, f.duracion_dias ? `${f.duracion_dias} días` : '', f.cantidad ? `cantidad: ${f.cantidad}` : '', f.indicaciones].filter(Boolean).join(' · '))
     .join('\n');
   return (
     <>

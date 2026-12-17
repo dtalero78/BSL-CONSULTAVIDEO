@@ -5,6 +5,7 @@ import medicinaGeneralController, { crearControladorMedicinaGeneral } from '../c
 import medicinaGeneralService, { ErrorHttp } from '../services/medicina-general.service';
 import tenantService from '../services/tenant.service';
 import { listarSoportes, leerSoporte } from '../services/teleconsulta-soportes.service';
+import medicalHistoryService from '../services/medical-history.service';
 
 type Controlador = ReturnType<typeof crearControladorMedicinaGeneral>;
 
@@ -53,6 +54,8 @@ export function crearRutasMedicinaGeneral(controlador: Controlador = medicinaGen
   router.put('/:historiaId', controlador.requerirSesion, controlador.guardarBorrador);
   router.post('/:historiaId/cerrar', controlador.requerirSesion, controlador.cerrar);
   // Documentos que subió el paciente (solo el médico asignado a la orden; Daniel, 17-dic-2026).
+  // Historia única de la persona (consultas ocupacionales y de medicina general) de la cédula DE ESTA orden.
+  router.get('/:historiaId/historial', controlador.requerirSesion, historialDelPaciente);
   router.get('/:historiaId/soportes', controlador.requerirSesion, soportesDelPaciente);
   router.get('/:historiaId/soportes/:id', controlador.requerirSesion, archivoDelPaciente);
   return router;
@@ -61,10 +64,21 @@ export function crearRutasMedicinaGeneral(controlador: Controlador = medicinaGen
 export default crearRutasMedicinaGeneral();
 
 /** 404 o 403 si el médico de la sesión no es el asignado a la orden (mismo criterio que la consulta). */
-async function verificarAcceso(req: Request): Promise<void> {
+async function verificarAcceso(req: Request): Promise<{ tenantId: string; numeroId: string }> {
   const hostname = req.hostname || (req.headers.host || '').split(':')[0];
   const tenant = await tenantService.getByHostname(hostname);
-  await medicinaGeneralService.obtener(req.params.historiaId, tenant.id, req.medicoSesion ?? '');
+  const { orden } = await medicinaGeneralService.obtener(req.params.historiaId, tenant.id, req.medicoSesion ?? '');
+  return { tenantId: tenant.id, numeroId: String((orden as any)?.numeroId || '') };
+}
+
+async function historialDelPaciente(req: Request, res: Response): Promise<void> {
+  try {
+    const { tenantId, numeroId } = await verificarAcceso(req);
+    const data = numeroId ? await medicalHistoryService.getPatientHistory(numeroId, tenantId, true) : [];
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    fallo(res, error, 'historial');
+  }
 }
 
 function fallo(res: Response, error: unknown, contexto: string): void {
@@ -79,8 +93,8 @@ function fallo(res: Response, error: unknown, contexto: string): void {
 
 async function soportesDelPaciente(req: Request, res: Response): Promise<void> {
   try {
-    await verificarAcceso(req);
-    res.status(200).json({ data: await listarSoportes(req.params.historiaId, req.medicoSesion ?? '') });
+    const { tenantId } = await verificarAcceso(req);
+    res.status(200).json({ data: await listarSoportes(req.params.historiaId, req.medicoSesion ?? '', tenantId) });
   } catch (error) {
     fallo(res, error, 'soportes');
   }
@@ -88,8 +102,8 @@ async function soportesDelPaciente(req: Request, res: Response): Promise<void> {
 
 async function archivoDelPaciente(req: Request, res: Response): Promise<void> {
   try {
-    await verificarAcceso(req);
-    const f = await leerSoporte(req.params.historiaId, Number(req.params.id), req.medicoSesion ?? '');
+    const { tenantId } = await verificarAcceso(req);
+    const f = await leerSoporte(req.params.historiaId, Number(req.params.id), req.medicoSesion ?? '', tenantId);
     if (!f) {
       res.status(404).json({ error: 'No se encontró el documento' });
       return;

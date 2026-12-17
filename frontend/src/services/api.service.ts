@@ -64,7 +64,7 @@ export interface PatientHistoryRecord {
     analisis: string | null;
     plan: string | null;
     recomendaciones: string | null;
-    formula: Array<{ medicamento?: string; concentracion?: string; dosis?: string; frecuencia?: string; duracion_dias?: number }> | null;
+    formula: Array<{ medicamento?: string; concentracion?: string; dosis?: string; via?: string; frecuencia?: string; duracion_dias?: number | string; cantidad?: string; indicaciones?: string }> | null;
   } | null;
 }
 
@@ -530,6 +530,14 @@ class ApiService {
       headers: cabeceraSesion(token),
     });
     return res.data;
+  }
+
+  /** Historia única de la persona de esta orden, con el detalle de medicina general (solo médico asignado). */
+  async getHistorialMedicinaGeneral(historiaId: string, token: string): Promise<PatientHistoryRecord[]> {
+    const res = await this.client.get(`/api/video/medicina-general/${encodeURIComponent(historiaId)}/historial`, {
+      headers: cabeceraSesion(token),
+    });
+    return Array.isArray(res.data?.data) ? res.data.data : [];
   }
 
   /** Documentos que subió el paciente de una teleconsulta de aliado (fotos o PDF). */

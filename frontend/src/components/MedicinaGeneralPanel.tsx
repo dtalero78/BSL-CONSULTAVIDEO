@@ -657,6 +657,7 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
         onClose={() => setVerHistorial(false)}
         numeroId={orden.numeroId || ''}
         patientName={nombre || 'Paciente'}
+        cargar={() => apiService.getHistorialMedicinaGeneral(historiaId, tokenRef.current || '')}
       />
       <div className="mt-1 text-sm text-white font-medium">{nombre || 'Paciente'}</div>
       <div className="text-xs text-gray-400">
