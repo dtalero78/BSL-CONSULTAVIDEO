@@ -209,14 +209,21 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
 
   // Paciente de un aliado (MOK/Cardif): solo el médico y el botón, sin logo, sala ni usuario.
   // El botón sigue siendo un toque del paciente: ahí se desbloquea el audio (iPhone, WhatsApp).
+  // Nombre completo y licencia del médico que manda la plataforma en el link (MOK, 17-dic-2026).
+  const parametros = new URLSearchParams(window.location.search);
+  const medicoAliado = {
+    nombre: (parametros.get('medico_nombre') || '').slice(0, 120),
+    licencia: (parametros.get('medico_licencia') || '').slice(0, 120),
+  };
+
   if (!isConnected && role === 'patient' && esVistaAliado()) {
     return (
       <PantallaAliado>
         <AvatarMedico />
-        {medicoCode && <TextoAliado fuerte>{medicoCode}</TextoAliado>}
-        <TextoAliado>
-          {yaConecto ? 'La llamada terminó. Si fue un corte, puedes volver a entrar.' : 'Tu médico'}
-        </TextoAliado>
+        {!yaConecto && <TextoAliado>Tu médico</TextoAliado>}
+        {(medicoAliado.nombre || medicoCode) && <TextoAliado fuerte>{medicoAliado.nombre || medicoCode}</TextoAliado>}
+        {medicoAliado.licencia && <TextoAliado>Licencia: {medicoAliado.licencia}</TextoAliado>}
+        {yaConecto && <TextoAliado>La llamada terminó. Si fue un corte, puedes volver a entrar.</TextoAliado>}
         <BotonAliado
           onClick={() => {
             primeRemoteAudio();
