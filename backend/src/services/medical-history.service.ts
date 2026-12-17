@@ -142,6 +142,18 @@ interface PatientHistoryRecord {
   talla: string | null;
   peso: string | null;
   atendido: string | null;
+  /** Consulta de medicina general (teleconsultas de MOK y otras): null si la orden es ocupacional. */
+  medicinaGeneral: {
+    motivo: string | null;
+    enfermedadActual: string | null;
+    antecedentes: string | null;
+    examenFisico: string | null;
+    diagnosticos: Array<{ codigo: string; descripcion?: string; tipo?: string }> | null;
+    analisis: string | null;
+    plan: string | null;
+    recomendaciones: string | null;
+    formula: Array<Record<string, unknown>> | null;
+  } | null;
 }
 
 class MedicalHistoryService {
@@ -368,29 +380,36 @@ class MedicalHistoryService {
 
       const pgResult = await postgresService.query(
         `SELECT
-          "_id",
-          "numeroId",
-          "fechaConsulta",
-          "fechaAtencion",
-          "medico",
-          "mdDx1",
-          "mdDx2",
-          "mdConceptoFinal",
-          "mdAntecedentes",
-          "mdObsParaMiDocYa",
-          "mdObservacionesCertificado",
-          "mdRecomendacionesMedicasAdicionales",
-          "tipoExamen",
-          "talla",
-          "peso",
-          "atendido"
-        FROM "HistoriaClinica"
-        WHERE "numeroId" = $1
-          AND "atendido" = 'ATENDIDO'
-          AND "fechaConsulta" IS NOT NULL
-          AND tenant_id = $2
-          AND deleted_at IS NULL
-        ORDER BY "fechaConsulta" DESC
+          h."_id",
+          h."numeroId",
+          h."fechaConsulta",
+          h."fechaAtencion",
+          h."medico",
+          h."mdDx1",
+          h."mdDx2",
+          h."mdConceptoFinal",
+          h."mdAntecedentes",
+          h."mdObsParaMiDocYa",
+          h."mdObservacionesCertificado",
+          h."mdRecomendacionesMedicasAdicionales",
+          h."tipoExamen",
+          h."talla",
+          h."peso",
+          h."atendido",
+          -- Historia única por persona (Daniel, 17-dic-2026): las consultas de medicina general
+          -- (teleconsultas de MOK) se ven junto con los exámenes ocupacionales.
+          m.cerrada_at IS NOT NULL AS es_medicina_general,
+          m.motivo_consulta, m.enfermedad_actual, m.antecedentes AS mg_antecedentes, m.examen_fisico,
+          m.diagnosticos, m.analisis, m.plan_manejo, m.recomendaciones, m.formula
+        FROM "HistoriaClinica" h
+        LEFT JOIN consultas_medicina_general m
+          ON m.tenant_id = h.tenant_id AND m.orden_id = h."_id" AND m.cerrada_at IS NOT NULL
+        WHERE h."numeroId" = $1
+          AND h."atendido" = 'ATENDIDO'
+          AND h."fechaConsulta" IS NOT NULL
+          AND h.tenant_id = $2
+          AND h.deleted_at IS NULL
+        ORDER BY h."fechaConsulta" DESC
         LIMIT 20`,
         [numeroId, tenantId]
       );
@@ -419,6 +438,19 @@ class MedicalHistoryService {
         talla: row.talla,
         peso: row.peso,
         atendido: row.atendido,
+        medicinaGeneral: row.es_medicina_general
+          ? {
+              motivo: row.motivo_consulta,
+              enfermedadActual: row.enfermedad_actual,
+              antecedentes: row.mg_antecedentes,
+              examenFisico: row.examen_fisico,
+              diagnosticos: row.diagnosticos,
+              analisis: row.analisis,
+              plan: row.plan_manejo,
+              recomendaciones: row.recomendaciones,
+              formula: row.formula,
+            }
+          : null,
       })) as PatientHistoryRecord[];
     } catch (error: any) {
       console.error('❌ Error obteniendo historial del paciente:', error.message);

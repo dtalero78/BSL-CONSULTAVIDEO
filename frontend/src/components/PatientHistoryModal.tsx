@@ -144,6 +144,9 @@ export const PatientHistoryModal = ({
                           <span className="text-amber-300">| Dx2: {record.mdDx2}</span>
                         )}
                       </div>
+                      {record.medicinaGeneral?.motivo && (
+                        <p className="text-sm text-gray-300 mt-1 truncate">Motivo: {record.medicinaGeneral.motivo}</p>
+                      )}
                       {record.mdConceptoFinal && (
                         <p className="text-sm text-gray-300 mt-1 truncate">
                           {record.mdConceptoFinal}
@@ -165,6 +168,7 @@ export const PatientHistoryModal = ({
                   {/* Expanded Details */}
                   {expandedRecord === record._id && (
                     <div className="border-t border-gray-700 p-4 space-y-3 bg-[#232f36]">
+                      {record.medicinaGeneral && <DetalleMedicinaGeneral mg={record.medicinaGeneral} />}
                       {/* Medidas */}
                       {(record.talla || record.peso) && (
                         <div className="flex gap-4 text-sm">
@@ -249,5 +253,33 @@ export const PatientHistoryModal = ({
         </div>
       </div>
     </div>
+  );
+};
+
+/** Lo que registró el médico en una consulta de medicina general (teleconsultas de MOK). */
+const DetalleMedicinaGeneral = ({ mg }: { mg: NonNullable<PatientHistoryRecord['medicinaGeneral']> }) => {
+  const bloque = (titulo: string, texto: string | null) =>
+    texto ? (
+      <div key={titulo}>
+        <p className="text-xs text-gray-500 mb-1">{titulo}</p>
+        <p className="text-sm text-white whitespace-pre-wrap bg-[#1f2c34] p-2 rounded">{texto}</p>
+      </div>
+    ) : null;
+  const dx = (mg.diagnosticos || []).map((d) => `${d.codigo} ${d.descripcion || ''}${d.tipo === 'principal' ? ' (principal)' : ''}`).join('\n');
+  const formula = (mg.formula || [])
+    .map((f) => [f.medicamento, f.concentracion, f.dosis, f.frecuencia, f.duracion_dias ? `${f.duracion_dias} días` : ''].filter(Boolean).join(' · '))
+    .join('\n');
+  return (
+    <>
+      {bloque('Motivo de consulta', mg.motivo)}
+      {bloque('Enfermedad actual', mg.enfermedadActual)}
+      {bloque('Antecedentes', mg.antecedentes)}
+      {bloque('Examen físico', mg.examenFisico)}
+      {bloque('Diagnósticos', dx || null)}
+      {bloque('Análisis', mg.analisis)}
+      {bloque('Plan de manejo', mg.plan)}
+      {bloque('Fórmula', formula || null)}
+      {bloque('Recomendaciones', mg.recomendaciones)}
+    </>
   );
 };

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PatientHistoryModal } from './PatientHistoryModal';
 import apiService, {
   type Cie10,
   type ClaseDiagnostico,
@@ -382,6 +383,7 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
   const [estado, setEstado] = useState<EstadoGuardado>({ tipo: 'nada' });
   const [confirmandoCierre, setConfirmandoCierre] = useState(false);
   const [cerrando, setCerrando] = useState(false);
+  const [verHistorial, setVerHistorial] = useState(false);
   const [errorCierre, setErrorCierre] = useState<{ mensaje: string; campo?: string } | null>(null);
 
   // Refs para el autoguardado: el temporizador y las promesas leen siempre lo último.
@@ -595,12 +597,30 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
     <div className="p-4 border-b border-gray-700 bg-[#1f2c34] sticky top-0 z-10">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-[#00a884]">Medicina General</h2>
-        {empresa && (
-          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-900/40 text-blue-200 border border-blue-500/40">
-            {empresa}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {/* Historia única por persona (Daniel, 17-dic-2026): consultas anteriores en BSL por cédula. */}
+          {orden.numeroId && (
+            <button
+              type="button"
+              onClick={() => setVerHistorial(true)}
+              className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#2a3942] text-gray-200 border border-gray-600 hover:bg-[#333f48]"
+            >
+              Historial
+            </button>
+          )}
+          {empresa && (
+            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-900/40 text-blue-200 border border-blue-500/40">
+              {empresa}
+            </span>
+          )}
+        </div>
       </div>
+      <PatientHistoryModal
+        isOpen={verHistorial}
+        onClose={() => setVerHistorial(false)}
+        numeroId={orden.numeroId || ''}
+        patientName={nombre || 'Paciente'}
+      />
       <div className="mt-1 text-sm text-white font-medium">{nombre || 'Paciente'}</div>
       <div className="text-xs text-gray-400">
         {orden.tipoDocumento || 'CC'} {orden.numeroId}

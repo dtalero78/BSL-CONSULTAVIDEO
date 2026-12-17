@@ -54,6 +54,18 @@ export interface PatientHistoryRecord {
   talla: string | null;
   peso: string | null;
   atendido: string | null;
+  /** Consulta de medicina general cerrada (teleconsultas de MOK): null si la orden es ocupacional. */
+  medicinaGeneral?: {
+    motivo: string | null;
+    enfermedadActual: string | null;
+    antecedentes: string | null;
+    examenFisico: string | null;
+    diagnosticos: Array<{ codigo: string; descripcion?: string; tipo?: string }> | null;
+    analisis: string | null;
+    plan: string | null;
+    recomendaciones: string | null;
+    formula: Array<{ medicamento?: string; concentracion?: string; dosis?: string; frecuencia?: string; duracion_dias?: number }> | null;
+  } | null;
 }
 
 // ----- Consulta de medicina general -----
