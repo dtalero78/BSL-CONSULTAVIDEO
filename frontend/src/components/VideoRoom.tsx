@@ -13,7 +13,7 @@ import { PupilometriaPaciente } from './PupilometriaPaciente';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { TenantLogo } from './TenantLogo';
 import { primeRemoteAudio } from '../video/remote-audio';
-import { esVistaAliado } from '../vista-aliado';
+import { esVistaAliado, esOrdenDeAliado } from '../vista-aliado';
 import { PantallaAliado, TextoAliado, BotonAliado, AvatarMedico } from './PantallaAliado';
 
 interface SueltaBase {
@@ -107,7 +107,7 @@ export const VideoRoom = ({ identity, roomName, role, historiaId, documento, med
   // desestabilizar la llamada.
   useEffect(() => {
     if (role === 'doctor' && localVideoTrack && currentEffect === 'none') {
-      applyVirtualBackground(localVideoTrack, '/fondoVideoSalaDoc.png');
+      applyVirtualBackground(localVideoTrack, esOrdenDeAliado(historiaId) ? '/fondoVideoSalaAliado.png' : '/fondoVideoSalaDoc.png');
     }
   }, [localVideoTrack]);
 

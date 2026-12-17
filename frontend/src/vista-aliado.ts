@@ -13,3 +13,12 @@ export function esVistaAliado(): boolean {
     return true; // un marco de otro dominio no deja leer window.top: estamos embebidos
   }
 }
+
+/**
+ * ¿La orden es de una teleconsulta de aliado (MOK)? Esas órdenes las crea PLATAFORMA2 con `_id`
+ * que empieza por `tco_`. El médico usa entonces un fondo sin logo: el paciente de Cardif no
+ * conoce a BSL (Daniel, 17-dic-2026).
+ */
+export function esOrdenDeAliado(historiaId?: string | null): boolean {
+  return typeof historiaId === 'string' && historiaId.startsWith('tco_');
+}
