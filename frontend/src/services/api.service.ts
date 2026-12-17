@@ -85,6 +85,14 @@ export interface SesionMedicinaGeneral {
 // Sin PIN (15-dic-2026): el "token" es el alias del médico asignado a la orden.
 const cabeceraSesion = (medico: string) => ({ 'X-Medico': medico });
 
+export interface SoportePaciente {
+  id: number;
+  nombre_archivo: string;
+  mime_type: string;
+  bytes: number;
+  creado_at: string;
+}
+
 export interface Cie10 {
   codigo: string;
   descripcion: string;
@@ -522,6 +530,23 @@ class ApiService {
       headers: cabeceraSesion(token),
     });
     return res.data;
+  }
+
+  /** Documentos que subió el paciente de una teleconsulta de aliado (fotos o PDF). */
+  async getSoportesPaciente(historiaId: string, token: string): Promise<SoportePaciente[]> {
+    const res = await this.client.get(`/api/video/medicina-general/${encodeURIComponent(historiaId)}/soportes`, {
+      headers: cabeceraSesion(token),
+    });
+    return Array.isArray(res.data?.data) ? res.data.data : [];
+  }
+
+  /** Un documento del paciente como Blob (para verlo en el modal sin dejar el archivo en un link). */
+  async getSoportePaciente(historiaId: string, id: number, token: string): Promise<Blob> {
+    const res = await this.client.get(
+      `/api/video/medicina-general/${encodeURIComponent(historiaId)}/soportes/${id}`,
+      { headers: cabeceraSesion(token), responseType: 'blob' }
+    );
+    return res.data as Blob;
   }
 
   /** Guarda el borrador (upsert). Error 400 trae { error, campo }; 409 si ya está cerrada. */

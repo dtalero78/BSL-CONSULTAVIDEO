@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PatientHistoryModal } from './PatientHistoryModal';
+import { SoportesPacienteModal } from './SoportesPacienteModal';
+import type { SoportePaciente } from '../services/api.service';
 import apiService, {
   type Cie10,
   type ClaseDiagnostico,
@@ -384,6 +386,25 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
   const [confirmandoCierre, setConfirmandoCierre] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [verHistorial, setVerHistorial] = useState(false);
+  // Documentos que subió el paciente de MOK (solo órdenes tco_*); se revisan cada minuto por si sube
+  // algo mientras el médico ya está en la consulta.
+  const [soportes, setSoportes] = useState<SoportePaciente[]>([]);
+  const [verSoportes, setVerSoportes] = useState(false);
+  useEffect(() => {
+    if (!historiaId.startsWith('tco_') || !tokenRef.current) return;
+    let vivo = true;
+    const cargarSoportes = () =>
+      apiService
+        .getSoportesPaciente(historiaId, tokenRef.current || '')
+        .then((l) => vivo && setSoportes(l))
+        .catch(() => {});
+    void cargarSoportes();
+    const t = setInterval(cargarSoportes, 60000);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+    };
+  }, [historiaId]);
   const [errorCierre, setErrorCierre] = useState<{ mensaje: string; campo?: string } | null>(null);
 
   // Refs para el autoguardado: el temporizador y las promesas leen siempre lo último.
@@ -598,6 +619,15 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-[#00a884]">Medicina General</h2>
         <div className="flex items-center gap-2">
+          {soportes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setVerSoportes(true)}
+              className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-900/40 text-amber-200 border border-amber-500/40 hover:bg-amber-900/60"
+            >
+              Documentos del paciente ({soportes.length})
+            </button>
+          )}
           {/* Historia única por persona (Daniel, 17-dic-2026): consultas anteriores en BSL por cédula. */}
           {orden.numeroId && (
             <button
@@ -615,6 +645,13 @@ export const MedicinaGeneralPanel = ({ historiaId, medicoAsignado }: Props) => {
           )}
         </div>
       </div>
+      <SoportesPacienteModal
+        isOpen={verSoportes}
+        onClose={() => setVerSoportes(false)}
+        historiaId={historiaId}
+        token={tokenRef.current || ''}
+        soportes={soportes}
+      />
       <PatientHistoryModal
         isOpen={verHistorial}
         onClose={() => setVerHistorial(false)}

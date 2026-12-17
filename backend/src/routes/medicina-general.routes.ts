@@ -2,6 +2,9 @@
 // Detalle de cada endpoint en controllers/medicina-general.controller.ts.
 import { Router, Request, Response, NextFunction } from 'express';
 import medicinaGeneralController, { crearControladorMedicinaGeneral } from '../controllers/medicina-general.controller';
+import medicinaGeneralService, { ErrorHttp } from '../services/medicina-general.service';
+import tenantService from '../services/tenant.service';
+import { listarSoportes, leerSoporte } from '../services/teleconsulta-soportes.service';
 
 type Controlador = ReturnType<typeof crearControladorMedicinaGeneral>;
 
@@ -49,7 +52,52 @@ export function crearRutasMedicinaGeneral(controlador: Controlador = medicinaGen
   router.get('/:historiaId', controlador.requerirSesion, controlador.obtener);
   router.put('/:historiaId', controlador.requerirSesion, controlador.guardarBorrador);
   router.post('/:historiaId/cerrar', controlador.requerirSesion, controlador.cerrar);
+  // Documentos que subió el paciente (solo el médico asignado a la orden; Daniel, 17-dic-2026).
+  router.get('/:historiaId/soportes', controlador.requerirSesion, soportesDelPaciente);
+  router.get('/:historiaId/soportes/:id', controlador.requerirSesion, archivoDelPaciente);
   return router;
 }
 
 export default crearRutasMedicinaGeneral();
+
+/** 404 o 403 si el médico de la sesión no es el asignado a la orden (mismo criterio que la consulta). */
+async function verificarAcceso(req: Request): Promise<void> {
+  const hostname = req.hostname || (req.headers.host || '').split(':')[0];
+  const tenant = await tenantService.getByHostname(hostname);
+  await medicinaGeneralService.obtener(req.params.historiaId, tenant.id, req.medicoSesion ?? '');
+}
+
+function fallo(res: Response, error: unknown, contexto: string): void {
+  if (error instanceof ErrorHttp) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  console.error(`❌ [MedicinaGeneral] ${contexto}:`, (error as any)?.message ?? error);
+  // Nunca 502/503/504 (Cloudflare los reemplaza por su página).
+  res.status(500).json({ error: 'No se pudieron leer los documentos del paciente' });
+}
+
+async function soportesDelPaciente(req: Request, res: Response): Promise<void> {
+  try {
+    await verificarAcceso(req);
+    res.status(200).json({ data: await listarSoportes(req.params.historiaId, req.medicoSesion ?? '') });
+  } catch (error) {
+    fallo(res, error, 'soportes');
+  }
+}
+
+async function archivoDelPaciente(req: Request, res: Response): Promise<void> {
+  try {
+    await verificarAcceso(req);
+    const f = await leerSoporte(req.params.historiaId, Number(req.params.id), req.medicoSesion ?? '');
+    if (!f) {
+      res.status(404).json({ error: 'No se encontró el documento' });
+      return;
+    }
+    res.set('Content-Type', f.mime);
+    res.set('Cache-Control', 'private, no-store');
+    res.status(200).send(f.buffer);
+  } catch (error) {
+    fallo(res, error, 'archivo del paciente');
+  }
+}
